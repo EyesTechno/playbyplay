@@ -262,9 +262,10 @@ export class FunctionRewriter {
   }
 
   DoWhileStatement(node, scope) {
-    this.lastLine = this.findPlace(node.loc.start).line;
+    // Each round shows the line where the body starts, also if it is the one before the loop.
+    this.lastLine = undefined;
     this.body(node.body, scope);
-    this.editor.insert(node.test.start, `${this.lineCall(node.test, scope, { isLoop: true })},`);
+    this.editor.insert(node.test.start, `${this.lineCall(node.test, scope)},`);
   }
 
   ForInStatement(node, scope) {
