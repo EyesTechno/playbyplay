@@ -43,6 +43,14 @@ test("shows the reasons of an error", () => {
   assert.equal(describe(refused), `Error: connect ECONNREFUSED { cause: TypeError: fetch failed { cause: [Circular] } }`);
 });
 
+test("shows what is inside objects without properties", () => {
+  assert.equal(describe(new URL("/users", "https://example.com/v1/")), "URL(https://example.com/users)");
+  assert.equal(describe({ query: new URLSearchParams({ page: 2 }) }), "{ query: URLSearchParams(page=2) }");
+  assert.equal(describe([new Boolean(false), new Number(5)]), "[Boolean(false), Number(5)]");
+  if (globalThis.Temporal) assert.equal(describe(Temporal.PlainDate.from("2026-02-01")), "PlainDate(2026-02-01)");
+  assert.equal(describe(Object.create(URL.prototype)), "URL {}");
+});
+
 test("stays short", () => {
   assert.equal(describe(Array(1000).fill(7)), "[7, 7, 7, 7, 7, 7, 7, 7, 7, 7, ... 990 more]");
   assert.equal(describe("x".repeat(1080)), `'${"x".repeat(80)}'... 1,000 more characters`);
@@ -82,6 +90,8 @@ test("hides values with names of secrets", () => {
   assert.equal(describe({ key: "a", monkey: "b" }), "{ key: 'a', monkey: 'b' }");
   assert.equal(describe(new Map([["token", "t"]])), "Map(1) { 'token' => <hidden> }");
   assert.equal(describer.describeNamed("secret", "s"), "<hidden>");
+  const address = new URL("https://ana:p@example.com/?page=2&api_key=k#token=t");
+  assert.equal(describe(address), "URL(https://ana:<hidden>@example.com/?page=2&api_key=<hidden>#token=<hidden>)");
   // To know that it is missing helps, and it is not a secret.
   assert.equal(describer.describeNamed("secret", undefined), "undefined");
   assert.equal(new Describer({ showSecrets: true }).describe({ password: "p" }), "{ password: 'p' }");
