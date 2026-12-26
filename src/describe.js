@@ -132,7 +132,7 @@ export class Describer {
         case Date.prototype:
           return describeDate(object);
         case RegExp.prototype:
-          return cutSafely(intrinsics.patternText(object), MAX_STRING);
+          return this.pattern(object);
         case ArrayBuffer.prototype:
           return `ArrayBuffer(${intrinsics.arrayBufferSize(object)})`;
         case DOMException.prototype:
@@ -169,6 +169,13 @@ export class Describer {
   typedArray(array) {
     const length = intrinsics.typedArrayLength(array);
     return `${this.className(array)}(${length}) [${this.list(length, (index) => this.value(array[index], []))}]`;
+  }
+
+  // `lastIndex` is where a pattern with `g` or `y` goes on the next time, which is easy to forget.
+  pattern(pattern) {
+    const text = cutSafely(intrinsics.patternText(pattern), MAX_STRING);
+    const lastIndex = this.data(pattern, "lastIndex");
+    return lastIndex === 0 ? text : `${text} { lastIndex: ${this.value(lastIndex, [])} }`;
   }
 
   // Without the stack, because making its text can run code of the program.
