@@ -1,5 +1,5 @@
 import { parseExpressionAt } from "acorn";
-import { children } from "./syntax.js";
+import { children, walk } from "./syntax.js";
 import { LINE_BREAK } from "./text.js";
 
 const TRACE = /^use trace\b/;
@@ -37,6 +37,16 @@ export function readDirective({ body: statements }) {
   } catch (error) {
     return { watches: [], problem: error.message };
   }
+}
+
+// The 'use trace' that do nothing, because there is code before them. JavaScript takes them for texts without a use.
+export function findLostDirectives(tree) {
+  const lost = [];
+  walk(tree, (node) => {
+    const isText = node.type === "ExpressionStatement" && typeof node.expression.value === "string";
+    if (isText && !node.directive && TRACE.test(node.expression.value)) lost.push(node);
+  });
+  return lost;
 }
 
 function parseDirective(text) {
