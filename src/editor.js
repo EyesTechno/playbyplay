@@ -12,6 +12,11 @@ export class Editor {
     this.replace(at, 0, text);
   }
 
+  // In front of the ones that are already at this place.
+  insertFirst(at, text) {
+    this.edits.unshift({ at, length: 0, text });
+  }
+
   replace(at, length, text) {
     this.edits.push({ at, length, text });
   }
@@ -25,6 +30,13 @@ export class Editor {
       else high = middle;
     }
     return this.tokens[low - 1];
+  }
+
+  // The `=>` of an arrow function whose body starts at a position.
+  arrowBefore(position) {
+    let token = this.tokenBefore(position);
+    while (token.type.label !== "=>") token = this.tokenBefore(token.start);
+    return token;
   }
 
   apply() {

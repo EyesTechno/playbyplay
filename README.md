@@ -50,7 +50,7 @@ node --import playbyplay --test
 
 It works with ES modules, CommonJS, and TypeScript that Node.js runs itself. In Node.js 22 before 22.18, that needs `--experimental-strip-types`.
 
-`'use trace'` goes at the start of the function, before any other code. It works in functions, arrow functions with braces, methods, getters, constructors, generators and async functions. The functions that it calls are only shown if they have it too.
+`'use trace'` goes at the start of the function, before any other code. It works in functions, arrow functions with braces, methods, getters, constructors, generators and async functions. The functions that it calls are only shown if they have it too. To see all the functions of a file, put `'use trace'` at its start, before the imports. Then it also shows arrow functions without braces, if they have a name.
 
 Without playbyplay, `'use trace'` does nothing. If you forget one in your code, nothing changes.
 
@@ -153,10 +153,10 @@ We compare programs with and without a trace, and they have to do the same:
 
 | What | Result |
 | --- | --- |
-| Random programs, with loops, labels, closures, generators, async and `try` | 93,592 programs, no differences |
+| Random programs, with loops, labels, closures, generators, async and `try` | 93,564 programs, no differences |
 | The tests of acorn, express, js-yaml, lodash, marked, qs and semver, with all their functions traced | The same tests pass, all of them |
 | With Vitest, the tests of Fuse.js, Immer, ufo and Zustand, with all their functions traced | The same tests pass, all of them |
-| The same with Vue, and a shorter trace | 4,417 of 4,420 tests pass. One of the others has to end in 100 ms, and two count calls of `replace` |
+| The same with Vue, and a shorter trace | 4,416 of 4,420 tests pass. Three of the others count calls of `replace`, and one compares the text of two functions |
 
 [verify](verify) has the numbers and how to repeat it. These things are different:
 
@@ -164,7 +164,7 @@ We compare programs with and without a trace, and they have to do the same:
 - **Functions of JavaScript.** The trace uses some of them too, so a test that replaces `String.prototype.replace` to count its calls counts more. `Object.keys`, `Array.isArray` and the console are safe.
 - **Depth.** A function with a trace needs more space for each call, so a very deep recursion fails earlier, at around 60% of the depth.
 - **Text.** `String(traced)` returns the code with the calls. Tools that send a function to another place as text, such as `page.evaluate` of Playwright, fail with a traced function.
-- **Errors.** The lines in the stack are the same. The column can be another one if several statements share a line, and in the first line of a loop. If the error ends the program, Node.js writes a line of code above the stack. That line can have the added calls in it, such as `$$.r =`, and in CommonJS it does not appear.
+- **Errors.** The lines in the stack are the same. The column can be another one if several statements share a line, in the first line of a loop, and in an arrow function without braces. If the error ends the program, Node.js writes a line of code above the stack. That line can have the added calls in it, such as `$$.r =`, and in CommonJS it does not appear.
 
 ## What it does not do
 
@@ -175,7 +175,7 @@ We compare programs with and without a trace, and they have to do the same:
 - In Vitest, the coverage of a file with a trace is a little different. Take the traces out before you measure it.
 - In Vitest, a loop that never ends only shows that it is still running, and not the lines before it.
 - In a browser, it only recognizes proxies made after the first file with a trace loads. Showing an older one runs its code.
-- It does not trace arrow functions without braces, functions with the old `with`, or code from `eval`.
+- It does not trace functions with the old `with`, or code from `eval`.
 - It does not see a change after the first 200 values inside a variable, below 10 levels, or in the `#private` fields of an object. You can watch those.
 - Proxies are only shown as `[Proxy]`. You can watch their properties.
 - If a function has another one inside with the same name as a variable, its errors are not shown.
@@ -184,7 +184,7 @@ We compare programs with and without a trace, and they have to do the same:
 
 - **A debugger** shows everything, and you can stop and look around. It is better if you do not know where the problem is. playbyplay gives you the whole story of one function as text, which you can scroll, search and compare, also in a server or in CI.
 - **`console.log`** works everywhere and shows only what you choose. playbyplay saves you from writing ten of them and deleting them later.
-- **[PySnooper](https://github.com/cool-RR/PySnooper)** is for Python, and the idea comes from there. It can also follow the functions inside, which playbyplay does not.
+- **[PySnooper](https://github.com/cool-RR/PySnooper)** is for Python, and the idea comes from there. It can also follow the functions inside to any depth. playbyplay does it for whole files.
 
 ## Contributing
 

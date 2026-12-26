@@ -9,6 +9,10 @@ const HELP = `Shows what the functions with 'use trace' do, line by line.
   playbyplay [options] app.js [arguments]
   playbyplay [options] --test
 
+  'use trace'                          In a function, or at the start of a file for all of them
+  'use trace: user.city, list.length'  Also shows these expressions
+  'use trace if user.id === 3'         Only shows the calls for which this holds
+
   --repeat <number>  How many times a call shows the same line (10)
   --calls <number>   How many calls of each function it shows (50)
   --show-secrets     Also show variables with names such as password or token

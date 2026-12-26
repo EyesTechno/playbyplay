@@ -1,4 +1,4 @@
-import { declaredNames, lexicalNames } from "./syntax.js";
+import { declaredNames, directFunctionNames } from "./syntax.js";
 
 // The expressions of a directive, such as `user.city` in 'use trace: user.city'. Each place of the function gets the
 // ones whose variables it can read.
@@ -9,7 +9,7 @@ export class Watches {
   constructor(node, { condition, watches, privateNames, outerNames }) {
     this.condition = condition;
     this.ownNames = declaredNames(node);
-    this.functionNames = lexicalNames(node.body.body.filter(({ type }) => type === "FunctionDeclaration"));
+    this.functionNames = directFunctionNames(node);
     this.privateNames = privateNames;
     // The trace shows the variables of the function anyway.
     this.watches = watches.filter(({ text }) => !this.ownNames.has(text) && !outerNames.includes(text));

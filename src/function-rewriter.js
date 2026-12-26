@@ -4,7 +4,9 @@ import {
   assignedNames,
   blockFunctionNames,
   declarationNames,
+  directFunctionNames,
   isLexical,
+  isShortArrow,
   lexicalNames,
   paramNames,
   patternNames,
@@ -57,8 +59,31 @@ export class FunctionRewriter {
   // `around` is what rewrite.js knows about the code around the function, and the expressions of its directive. It
   // returns the text of the ones that it cannot read.
   run(name, around) {
-    const { node, editor, frame } = this;
+    const { node } = this;
+    const outerNames = this.outerNames(around.outsideNames);
+    this.watches = new Watches(node, { ...around, outerNames });
     const scope = createScope({ params: paramNames(node), vars: varNames(node) });
+    const enter = this.enterCall(scope, { name, outerNames });
+    if (isShortArrow(node)) this.shortArrow(enter, scope);
+    else this.functionBody(enter, scope);
+    return { unreadable: this.watches.unreadable() };
+  }
+
+  enterCall(scope, { name, outerNames }) {
+    const readers = outerNames.map((outerName) => `()=>${outerName}`);
+    const site = this.site(this.node.loc.start, scope, { name, outerNames });
+    const condition = this.watches.readCondition(scope);
+    return `const ${this.frame}=${this.enter}(${site},${this.read(scope)},[${readers}]${condition});`;
+  }
+
+  catchAndLeave() {
+    const { frame } = this;
+    const error = `${frame}e`;
+    return `}catch(${error}){${HIDE_LINE}throw ${frame}.fail(${error})}finally{${frame}.exit()}`;
+  }
+
+  functionBody(enter, scope) {
+    const { node, editor, frame } = this;
     const statements = node.body.body.filter(({ directive }) => directive === undefined);
     const directives = node.body.body.filter(({ directive }) => directive !== undefined);
     const start = directives.at(-1)?.end ?? node.body.start + 1;
@@ -66,29 +91,32 @@ export class FunctionRewriter {
     const canCatch = this.canCatch();
     this.leave = canCatch ? "" : `${frame}.exit();`;
 
-    const outerNames = this.outerNames(around.outsideNames);
-    this.watches = new Watches(node, { ...around, outerNames });
-    const readers = outerNames.map((outerName) => `()=>${outerName}`);
-    const site = this.site(node.loc.start, scope, { name, outerNames });
-    const condition = this.watches.readCondition(scope);
-    editor.insert(start, `;const ${frame}=${this.enter}(${site},${this.read(scope)},[${readers}]${condition});`);
+    editor.insert(start, `;${enter}`);
     if (canCatch) editor.insert(start, "try{");
-
     const lastScope = this.statements(statements, scope);
     editor.insert(end, `;${this.call("end", node.loc.end, lastScope)};`);
     editor.insert(end, this.leave);
-    if (canCatch) {
-      const error = `${frame}e`;
-      editor.insert(end, `}catch(${error}){${HIDE_LINE}throw ${frame}.fail(${error})}finally{${frame}.exit()}`);
-    }
-    return { unreadable: this.watches.unreadable() };
+    if (canCatch) editor.insert(end, this.catchAndLeave());
+  }
+
+  // `(a) => a * 2` becomes `(a) => {const $$=...;try{$$.line(1,[a]);$$.r= a * 2;$$.result(2,[a]);return $$.r}catch...}`.
+  shortArrow(enter, scope) {
+    const { node, editor, frame } = this;
+    const { start, end } = node.body.loc;
+    const isCut = this.findPlace(end).line > this.findPlace(start).line;
+    const line = this.lineCall(node.body, scope, { isCut });
+    const result = this.call("result", end, scope);
+    // The body can be in parentheses, which its node does not have.
+    editor.insert(editor.arrowBefore(node.body.start).end, `{${enter}try{${line};${frame}.r=`);
+    // Another short arrow, or the statement around, can end at the same place, after this one.
+    editor.insertFirst(node.end, `;${result};return ${frame}.r;${this.catchAndLeave()}}`);
   }
 
   // The functions of a function can go in the block of a `try`, unless they share their name with something else. Then
   // the trace does not show the errors.
   canCatch() {
     const { node } = this;
-    const names = lexicalNames(node.body.body.filter(({ type }) => type === "FunctionDeclaration"));
+    const names = directFunctionNames(node);
     const others = new Set([...varNames(node), ...paramNames(node), ...blockFunctionNames(node), "arguments"]);
     const areUnique = new Set(names).size === names.length;
     return areUnique && !names.some((name) => others.has(name));
