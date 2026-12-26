@@ -54,8 +54,8 @@ export class FunctionRewriter {
     this.addSite = addSite;
   }
 
-  // `around` is what rewrite.js knows about the code around the function, and the expressions to watch. It returns the
-  // text of the ones that no place of the function can read.
+  // `around` is what rewrite.js knows about the code around the function, and the expressions of its directive. It
+  // returns the text of the ones that it cannot read.
   run(name, around) {
     const { node, editor, frame } = this;
     const scope = createScope({ params: paramNames(node), vars: varNames(node) });
@@ -70,7 +70,8 @@ export class FunctionRewriter {
     this.watches = new Watches(node, { ...around, outerNames });
     const readers = outerNames.map((outerName) => `()=>${outerName}`);
     const site = this.site(node.loc.start, scope, { name, outerNames });
-    editor.insert(start, `;const ${frame}=${this.enter}(${site},${this.read(scope)},[${readers}]);`);
+    const condition = this.watches.readCondition(scope);
+    editor.insert(start, `;const ${frame}=${this.enter}(${site},${this.read(scope)},[${readers}]${condition});`);
     if (canCatch) editor.insert(start, "try{");
 
     const lastScope = this.statements(statements, scope);

@@ -1,12 +1,13 @@
 import { declaredNames, lexicalNames } from "./syntax.js";
 
-// The expressions that a function watches, such as `user.city` in 'use trace: user.city'. Each place of the function
-// gets the ones whose variables it can read.
+// The expressions of a directive, such as `user.city` in 'use trace: user.city'. Each place of the function gets the
+// ones whose variables it can read.
 export class Watches {
   readTexts = new Set();
 
   // `outerNames` are the variables from outside that the trace already shows.
-  constructor(node, { watches, privateNames, outerNames }) {
+  constructor(node, { condition, watches, privateNames, outerNames }) {
+    this.condition = condition;
     this.ownNames = declaredNames(node);
     this.functionNames = lexicalNames(node.body.body.filter(({ type }) => type === "FunctionDeclaration"));
     this.privateNames = privateNames;
@@ -24,21 +25,31 @@ export class Watches {
   }
 
   readable(scope) {
-    const readable = this.watches.filter(({ names, privateNames }) => {
-      const hasNames = names.every((name) => this.canRead(name, scope));
-      return hasNames && privateNames.every((name) => this.privateNames.includes(name));
-    });
+    const readable = this.watches.filter((watch) => this.canRead(watch, scope));
     for (const { text } of readable) this.readTexts.add(text);
     return readable;
   }
 
+  // The last argument of the call that starts the function, if it is only shown when something holds.
+  readCondition(scope) {
+    if (!this.condition || !this.canRead(this.condition, scope)) return "";
+    this.readTexts.add(this.condition.text);
+    return `,()=>(${this.condition.text})`;
+  }
+
+  canRead({ names, privateNames }, scope) {
+    const hasNames = names.every((name) => this.hasName(name, scope));
+    return hasNames && privateNames.every((name) => this.privateNames.includes(name));
+  }
+
   // A variable of the function that is not in the scope is not ready yet, or it is the one of another block.
-  canRead(name, scope) {
+  hasName(name, scope) {
     if (scope.has(name)) return !scope.get(name).isHoisted;
     return !this.ownNames.has(name) || this.functionNames.includes(name);
   }
 
   unreadable() {
-    return this.watches.map(({ text }) => text).filter((text) => !this.readTexts.has(text));
+    const all = this.condition ? [this.condition, ...this.watches] : this.watches;
+    return all.map(({ text }) => text).filter((text) => !this.readTexts.has(text));
   }
 }

@@ -4,6 +4,8 @@ const MAX_LINE = 160;
 const INDENT = " ".repeat(8);
 const LINE_NUMBER_WIDTH = 5;
 
+// The events whose text says which function it is.
+const WITH_NAME = new Set(["call", "quiet", "condition"]);
 const COLORS = { title: "1;36", name: "33", dim: "2", good: "32", bad: "31" };
 
 // Returns a function that turns the events of core.js into text. It remembers the last call, to say when another one
@@ -14,7 +16,7 @@ export function createFormatter({ hasColors = false } = {}) {
 
   return (event) => {
     const separator = lastCall === undefined || lastCall === event.call ? "" : "\n";
-    const isBack = event.type !== "call" && event.type !== "quiet" && lastCall !== event.call;
+    const isBack = !WITH_NAME.has(event.type) && lastCall !== event.call;
     lastCall = event.call;
     const title = isBack ? `${callTitle(event.call, paint)} ${paint("dim", "goes on")}\n` : "";
     return `${separator}${title}${FORMATS[event.type](event, paint)}\n`;
@@ -31,6 +33,10 @@ const FORMATS = {
   quiet({ call, calls }, paint) {
     const text = `${escapeUnsafe(call.name)} ran ${formatNumber(calls)} times. From now on it only shows errors.`;
     return paint("dim", text);
+  },
+
+  condition({ call, text }, paint) {
+    return paint("dim", `${escapeUnsafe(call.name)} is not shown when its condition fails: ${text}`);
   },
 
   line({ line, text, isCut }, paint) {

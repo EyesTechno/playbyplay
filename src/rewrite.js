@@ -41,11 +41,11 @@ export function rewrite(source, options) {
       problems.push(`${place}: cannot trace ${name}, because it uses "with"`);
       continue;
     }
-    if (directive.problem) problems.push(`${place}: cannot watch that in ${name}: ${directive.problem}`);
+    if (directive.problem) problems.push(`${place}: cannot read the 'use trace' of ${name}: ${directive.problem}`);
     const frame = findFrameName(source);
     const rewriter = new FunctionRewriter(node, { editor, frame, enter, findPlace, addSite: addFileSite });
-    const { unreadable } = rewriter.run(name, { ...around, watches: directive.watches });
-    for (const text of unreadable) problems.push(`${place}: cannot watch ${text} in ${name}: it is never there`);
+    const { unreadable } = rewriter.run(name, { ...around, ...directive });
+    for (const text of unreadable) problems.push(`${place}: cannot read ${text} in ${name}: it is not there`);
   }
   if (editor.edits.length === 0) return { code: undefined, problems };
   if (start) editor.insert(startOfCode(tree), start);

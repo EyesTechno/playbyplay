@@ -21,6 +21,7 @@
 //   return      text, milliseconds
 //   error       text, milliseconds
 //   stop        a generator that was closed before its end: milliseconds
+//   condition   the `if` of the function failed, so the call is not shown: text
 //   quiet       the function ran many times, so from now on it only has events for errors: calls
 //
 // createFormatter({ hasColors }) returns a function that turns an event into text for a terminal.

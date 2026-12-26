@@ -433,14 +433,58 @@ test("says why an expression cannot be watched, and traces the function without 
     assert.match(text, /a = 1\n/);
     return text.match(/^playbyplay: app.mjs:1: (.*)/)?.[1];
   };
-  const onlyReads = "cannot watch that in f: it can only have variables, properties and operators";
+  const onlyReads = "cannot read the 'use trace' of f: it can only have variables, properties and operators";
   for (const text of ["a.save()", "a = 2", "a++", "delete a.b", "() => a", "arguments"]) {
     assert.equal(reasonOf(text), onlyReads, text);
   }
-  assert.equal(reasonOf("a b"), 'cannot watch that in f: it cannot read "b"');
-  assert.match(reasonOf("a."), /^cannot watch that in f: Unexpected token/);
-  assert.match(reasonOf("await a"), /^cannot watch that in f: /);
-  assert.equal(reasonOf("a\\n.b"), "cannot watch that in f: it has more than one line");
-  assert.equal(reasonOf("a.#b"), "cannot watch a.#b in f: it is never there");
+  assert.equal(reasonOf("a b"), `cannot read the 'use trace' of f: it cannot read "b"`);
+  assert.match(reasonOf("a."), /^cannot read the 'use trace' of f: Unexpected token/);
+  assert.match(reasonOf("await a"), /^cannot read the 'use trace' of f: /);
+  assert.equal(reasonOf("a\\n.b"), "cannot read the 'use trace' of f: it has more than one line");
+  assert.equal(reasonOf("a.#b"), "cannot read a.#b in f: it is not there");
   assert.equal(reasonOf("b.c"), undefined);
 });
+
+shows(
+  "only shows the calls for which the condition holds",
+  `const orders = Array.from({ length: 5000 }, (_, id) => ({ id, coupon: id === 3210 ? 'half' : null }))
+function discount(order, rate) {
+  'use trace if order.id === 3210: order.coupon'
+  if (order.id < 0) throw new Error('wrong')
+  return rate * Number(order.coupon)
+}
+for (const order of [{ id: -1 }, ...orders]) try { discount(order, 2) } catch {}`,
+  `
+    discount #3212 app.mjs:2
+            order = { id: 3210, coupon: 'half' }
+            rate = 2
+            order.coupon = 'half'
+        4 |   if (order.id < 0) throw new Error('wrong')
+        5 |   return rate * Number(order.coupon)
+            returns NaN (time)`,
+);
+
+shows(
+  "says once that a condition fails, or that it cannot be read",
+  `function first(user) {
+  'use trace if user.name.length > 3'
+}
+function second(user) {
+  'use trace if age > 3'
+  let age = 2
+}
+first({}); first({}); first({ name: 'Anna' }); second(1)`,
+  `
+    playbyplay: app.mjs:4: cannot read age > 3 in second: it is not there
+    first is not shown when its condition fails: TypeError: Cannot read properties of undefined (reading 'length')
+
+    first #3 app.mjs:1
+            user = { name: 'Anna' }
+            returns undefined (time)
+
+    second #1 app.mjs:4
+            user = 1
+        6 |   let age = 2
+            age = 2
+            returns undefined (time)`,
+);
