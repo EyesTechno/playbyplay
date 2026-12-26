@@ -33,6 +33,16 @@ test("shows what is inside objects", () => {
   assert.equal(describe(describe), "[Function describe]");
 });
 
+test("shows the reasons of an error", () => {
+  const refused = new Error("connect ECONNREFUSED");
+  const failed = new TypeError("fetch failed", { cause: refused });
+  assert.equal(describe(failed), "TypeError: fetch failed { cause: Error: connect ECONNREFUSED }");
+  const all = new AggregateError([refused, "late"]);
+  assert.equal(describe(all), "AggregateError { errors: [Error: connect ECONNREFUSED, 'late'] }");
+  refused.cause = failed;
+  assert.equal(describe(refused), `Error: connect ECONNREFUSED { cause: TypeError: fetch failed { cause: [Circular] } }`);
+});
+
 test("stays short", () => {
   assert.equal(describe(Array(1000).fill(7)), "[7, 7, 7, 7, 7, 7, 7, 7, 7, 7, ... 990 more]");
   assert.equal(describe("x".repeat(1080)), `'${"x".repeat(80)}'... 1,000 more characters`);
