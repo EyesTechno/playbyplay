@@ -17,6 +17,8 @@ function runVitest(env) {
 
 const plain = runVitest({ WITHOUT_TRACE: "1" });
 const traced = runVitest({});
+// Vitest keeps the files of the run before.
+const short = runVitest({ PLAYBYPLAY_CALLS: "1" });
 
 test("shows the lines of a TypeScript file", () => {
   const expected = `
@@ -67,4 +69,8 @@ test("the tests have the same results and errors", () => {
   assert.match(plain.stderr, /cart\.tsx:38:40/);
   assert.equal(withoutTimes(failure(traced.stderr)), withoutTimes(failure(plain.stderr)));
   assert.equal(withoutTimes(failure(traced.stdout)), withoutTimes(failure(plain.stdout)));
+});
+
+test("follows the options also if Vitest already knows the files", () => {
+  assert.match(short.stderr, /total ran 1 times\. From now on it only shows errors\./);
 });
