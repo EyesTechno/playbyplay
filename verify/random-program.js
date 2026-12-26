@@ -8,7 +8,11 @@ const PARAMETER_NAMES = [
   ["d", "c"],
 ];
 const KEYWORDS = ["let", "const", "var"];
-const DIRECTIVES = ["'some directive';", "'use trace: a.length, b?.[c], typeof d, a + b, v0.x, c.missing.x'\n"];
+const DIRECTIVES = [
+  "'some directive';",
+  "'use trace: a.length, b?.[c], typeof d, a + b, v0.x, c.missing.x'\n",
+  "'use trace if a > 4 || d.missing.x: a.length';",
+];
 const STATEMENT_ENDS = [";", ";", "\n", ";\n", "; // comment\n"];
 
 const MAX_STATEMENTS = 80;

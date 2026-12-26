@@ -2,17 +2,9 @@ import { safely } from "./safely.js";
 
 const MAX_ERRORS = 10;
 
-// A call of a function that already ran many times. It has the same methods as Call, but it only says if it fails.
-export class QuietCall {
+// A call that is not shown, because the condition of its function does not hold. It has the same methods as Call.
+export class HiddenCall {
   r;
-
-  // `total` has the numbers of all the calls of the function.
-  constructor(call, tools, total) {
-    this.call = call;
-    this.tools = tools;
-    this.total = total;
-    this.start = tools.now();
-  }
 
   line() {}
   nextRound() {}
@@ -22,6 +14,22 @@ export class QuietCall {
 
   end() {
     this.r = undefined;
+  }
+
+  fail(error) {
+    return error;
+  }
+}
+
+// A call of a function that already ran many times. It only says if it fails.
+export class QuietCall extends HiddenCall {
+  // `total` has the numbers of all the calls of the function.
+  constructor(call, tools, total) {
+    super();
+    this.call = call;
+    this.tools = tools;
+    this.total = total;
+    this.start = tools.now();
   }
 
   fail(error) {

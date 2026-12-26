@@ -65,6 +65,17 @@ function pay(order) {
 
 It can have variables, properties and operators, but no calls. If it reads a getter or a proxy, that runs. If it fails, you see why: `order.user.name = [TypeError: Cannot read properties of undefined (reading 'name')]`.
 
+### Only some calls
+
+If a function runs thousands of times, say which calls you want to see:
+
+```js
+function discount(order) {
+  'use trace if order.id === 3210'
+```
+
+The condition reads the parameters, `this` and the variables from outside when the function starts, with the same limits as above. Both go together: `'use trace if order.id === 3210: order.coupon'`.
+
 ### In Vitest and Vite
 
 Add the plugin to `vitest.config.ts` or `vite.config.ts`, and run Vitest or `vite` as always:
