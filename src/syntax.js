@@ -121,7 +121,7 @@ export function blockFunctionNames(root) {
   return names;
 }
 
-// The variables that a function assigns to, and the ones that hold the objects whose properties it assigns to.
+// The variables that a function assigns to, and the ones that hold the objects whose properties it assigns or deletes.
 export function assignedNames(root) {
   const names = new Set();
   walkBody(root, (node) => {
@@ -138,15 +138,19 @@ function assignedByNode(node) {
       return targetNames(node.left);
     case "UpdateExpression":
       return targetNames(node.argument);
+    case "UnaryExpression":
+      return node.operator === "delete" ? targetNames(node.argument) : [];
     default:
       return [];
   }
 }
 
-// `state` for state.user.name = 1.
+// `state` for state.user.name = 1 and delete state.user?.name.
 function targetNames(target) {
   let object = target;
-  while (object.type === "MemberExpression") object = object.object;
+  while (object.type === "MemberExpression" || object.type === "ChainExpression") {
+    object = object.object ?? object.expression;
+  }
   return patternNames(object);
 }
 
