@@ -26,14 +26,22 @@ The list has two prices, but `i` gets to 2, and there `sum` turns into `NaN`. Th
 
 ## Use it
 
-It needs Node.js 22.15 or later. There is nothing to configure.
+It needs Node.js 22.15 or later. There is nothing to configure. Install it in your project:
+
+```bash
+npm install --save-dev github:EyesTechno/playbyplay#v0.1.0
+```
+
+Then run your program or your tests with it:
 
 ```bash
 npx playbyplay app.js
 npx playbyplay --test
 ```
 
-Everything after `playbyplay` goes to Node.js, so `--test`, `--env-file` and the arguments of your program work as always. If you install it in your project with `npm install --save-dev playbyplay`, you can also use it without its command:
+It is not on npm yet, so without the first step `npx playbyplay` does not find it.
+
+Everything after `playbyplay` goes to Node.js, so `--test`, `--env-file` and the arguments of your program work as always. You can also use it without its command:
 
 ```bash
 node --import playbyplay app.js
