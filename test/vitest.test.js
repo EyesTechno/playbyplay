@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { run, temporaryFolder } from "./helpers.js";
+import { run, temporaryFolder, withoutTimes } from "./helpers.js";
 
 const VITEST = join(import.meta.dirname, "..", "node_modules", "vitest", "vitest.mjs");
 
@@ -13,7 +13,7 @@ function runVitest(env) {
     cwd: join(import.meta.dirname, "vitest"),
     env: { NO_COLOR: "1", CI: "1", ...env },
   });
-  return { stdout, stderr: stderr.replaceAll(/\(\d[\d.]* m?s\)/g, "(time)").replaceAll("\r\n", "\n") };
+  return { stdout, stderr: withoutTimes(stderr).replaceAll("\r\n", "\n") };
 }
 
 test("writes a trace for other programs", (t) => {

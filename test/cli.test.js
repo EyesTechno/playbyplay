@@ -52,7 +52,9 @@ if (!process.argv[2]) fork(process.argv[1], ['child'])`;
   const { stderr, status } = playbyplay(["--json", "trace.jsonl", "app.mjs"], { cwd });
   assert.deepEqual({ stderr, status }, { stderr: "", status: 0 });
 
-  const events = readFileSync(file, "utf8").trim().split("\n").map(JSON.parse);
+  const lines = readFileSync(file, "utf8").trim().split("\n");
+  // Any line can be slow on a busy computer.
+  const events = lines.map((line) => JSON.parse(line)).filter(({ type }) => type !== "slow");
   assert.deepEqual(events.slice(0, 4).map(({ type }) => type), ["call", "variable", "line", "return"]);
   const [{ process: parent, ...call }] = events;
   assert.deepEqual(call, { thread: 0, type: "call", call: { name: "twice", number: 1, file: "app.mjs", line: 2 } });

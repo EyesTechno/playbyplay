@@ -23,10 +23,17 @@ export function temporaryFolder(t) {
   return folder;
 }
 
+// Any line can be slow on a busy computer, and then the trace says so in a line of its own.
+const SLOW_LINE = /^ {8}took \d[\d.]* m?s\r?\n/gm;
+
+export function withoutTimes(trace) {
+  return trace.replace(SLOW_LINE, "").replace(/\(\d[\d.]* m?s\)/g, "(time)");
+}
+
 // Runs a program and returns its trace, without the times.
 export function trace(t, source, { name = "app.mjs", args = [], ...options } = {}) {
   const folder = temporaryFolder(t);
   writeFileSync(join(folder, name), source);
   const result = run([...args, name], { cwd: folder, ...options });
-  return { ...result, trace: result.stderr.replace(/\(\d[\d.]* m?s\)/g, "(time)") };
+  return { ...result, trace: withoutTimes(result.stderr) };
 }

@@ -363,7 +363,7 @@ test("says how long a slow line took", (t) => {
   return 1
 }
 await wait()`;
-  assert.match(trace(t, source).trace, /setTimeout\(resolve, 60\)\)\n {8}took \d\d+ ms\n {4}4 \| {3}return 1/);
+  assert.match(trace(t, source).stderr, /setTimeout\(resolve, 60\)\)\n {8}took \d\d+ ms\n {4}4 \| {3}return 1/);
 });
 
 test("says that an endless loop is still running", (t) => {
