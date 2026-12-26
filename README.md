@@ -93,7 +93,7 @@ We compare programs with and without a trace, and they have to do the same:
 - **Speed.** On our computer, a line that runs without being shown costs around 0.3 microseconds, each line of the trace around 20, and starting the program 45 ms more. That is little for normal code, but a loop that only adds numbers was 350 times slower. Objects with many thousands of properties are slow to show.
 - **Depth.** A function with a trace needs more space for each call, so a very deep recursion fails earlier, at around 60% of the depth.
 - **Text.** `String(traced)` returns the code with the calls. Tools that send a function to another place as text, such as `page.evaluate` of Playwright, fail with a traced function.
-- **Errors.** The lines in the stack are the same. The column can be another one if several statements share a line, and in the first line of a loop. If the error ends the program, Node.js does not repeat the line of code above the stack.
+- **Errors.** The lines in the stack are the same. The column can be another one if several statements share a line, and in the first line of a loop. If the error ends the program, Node.js writes a line of code above the stack. That line can have the added calls in it, such as `$$.r =`, and in CommonJS it does not appear.
 
 ## What it does not do
 
