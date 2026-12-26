@@ -295,6 +295,38 @@ double(2)`,
   },
 );
 
+shows(
+  "shows what the last line of a `finally` changes, also if the function returns or fails",
+  `const state = { busy: true }
+function run(task) {
+  'use trace'
+  try {
+    return task()
+  } finally {
+    state.busy = false
+  }
+}
+run(() => 1)
+state.busy = true
+try { run(null) } catch {}`,
+  `
+    run #1 app.mjs:2
+            task = [Function]
+            state = { busy: true }
+        5 |     return task()
+        7 |     state.busy = false
+            state = { busy: false } (was { busy: true })
+            returns 1 (time)
+
+    run #2 app.mjs:2
+            task = null
+            state = { busy: true }
+        5 |     return task()
+        7 |     state.busy = false
+            state = { busy: false } (was { busy: true })
+            throws TypeError: task is not a function (time)`,
+);
+
 test("says how long a slow line took", (t) => {
   const source = `async function wait() {
   'use trace'

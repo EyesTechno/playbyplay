@@ -174,11 +174,13 @@ export class FunctionRewriter {
     return scope;
   }
 
-  block(node, outerScope) {
+  // `isLastChance` says that the function can end after the block.
+  block(node, outerScope, { isLastChance = false } = {}) {
     const scope = this.statements(node.body, outerScope);
     const last = node.body.at(-1);
-    if (!node.body.some(isLexical) || JUMPS.has(last.type)) return;
+    if (!last || JUMPS.has(last.type)) return;
     // The variables of the block end with it, so this is the last time to see them.
+    if (!isLastChance && !node.body.some(isLexical)) return;
     this.editor.insert(last.end, `;${this.call("look", last.loc.end, scope)};`);
   }
 
@@ -288,7 +290,7 @@ export class FunctionRewriter {
       const line = this.lineCall(handler, lineScope);
       this.body(handler.body, withNames(scope, names, handler.start), `;${line};`);
     }
-    if (finalizer) this.block(finalizer, scope);
+    if (finalizer) this.block(finalizer, scope, { isLastChance: true });
   }
 
   // The program can jump to any case, so none can read what the ones before it declare.
