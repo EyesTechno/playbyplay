@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { constants } from "node:os";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isCount, OPTIONS } from "./settings.js";
 
@@ -15,6 +16,7 @@ const HELP = `Shows what the functions with 'use trace' do, line by line.
 
   --repeat <number>  How many times a call shows the same line (10)
   --calls <number>   How many calls of each function it shows (50)
+  --json <file>      Write the trace to a file, as JSON lines for other programs
   --show-secrets     Also show variables with names such as password or token
 
 The rest goes to Node.js as it is. The trace goes to stderr.
@@ -36,8 +38,25 @@ export function main(args) {
   } else if (rest[0] === "--version") {
     process.stdout.write(`${readVersion()}\n`);
   } else {
-    run(rest, settings);
+    startWithFile(rest, settings);
   }
+}
+
+// The program and its processes only add to the file, so it has to be empty first.
+function startWithFile(args, { PLAYBYPLAY_JSON: file, ...settings }) {
+  if (file === undefined) {
+    run(args, settings);
+    return;
+  }
+  const path = resolve(file);
+  try {
+    writeFileSync(path, "");
+  } catch (error) {
+    fail(error.message);
+    return;
+  }
+  // As a full path, because the program can go to another folder.
+  run(args, { ...settings, PLAYBYPLAY_JSON: path });
 }
 
 function fail(text) {
@@ -56,9 +75,10 @@ function readArguments(args) {
   const rest = [...args];
   while (Object.hasOwn(OPTIONS, optionName(rest[0]))) {
     const option = optionName(rest[0]);
-    const { variable, hasNumber } = OPTIONS[option];
-    const value = hasNumber ? takeValue(rest) : takeFlag(rest);
-    if (hasNumber && !isCount(value ?? "")) return { problem: `${option} needs a number from 1` };
+    const { variable, value: kind } = OPTIONS[option];
+    const value = kind ? takeValue(rest) : takeFlag(rest);
+    if (kind === "number" && !isCount(value ?? "")) return { problem: `${option} needs a number from 1` };
+    if (!value) return { problem: `${option} needs a ${kind}` };
     settings[variable] = value;
   }
   return { settings, rest };
