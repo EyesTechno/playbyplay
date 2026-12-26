@@ -119,7 +119,7 @@ export class Call {
 
   sendVariables(siteId, values) {
     const { variables } = this.tools.sites[siteId];
-    for (const change of this.variables.changes(variables, values)) this.send("variable", change);
+    for (const { type, ...change } of this.variables.changes(variables, values)) this.send(type, change);
   }
 
   finishLine() {

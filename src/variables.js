@@ -1,8 +1,12 @@
+import { findDifferences } from "./differences.js";
 import { is } from "./intrinsics.js";
 import { HIDDEN } from "./secrets.js";
+import { takeSnapshot } from "./snapshot.js";
 
 // Longer old values are not repeated.
 const MAX_OLD_VALUE = 40;
+// If there are more changes inside a value, it shows the value again.
+const MAX_DIFFERENCES = 3;
 
 const isObject = (value) => (typeof value === "object" && value !== null) || typeof value === "function";
 
@@ -16,7 +20,7 @@ export class Variables {
     this.outer = outerNames.map((name, index) => ({ name, key: `outside ${name}`, read: readers[index] }));
   }
 
-  // `variables` are the ones of a scope, and `values` what they have now.
+  // Returns events of core.js. `variables` are the ones of a scope, and `values` what they have now.
   *changes(variables, values) {
     for (const [index, variable] of variables.entries()) yield* this.change(variable, values[index]);
     for (const variable of this.outer) yield* this.outerChange(variable);
@@ -41,14 +45,50 @@ export class Variables {
     if (!old && isHoisted && value === undefined) return;
     if (old && !old.isObject && is(old.value, value)) return;
 
+    const { copy, objects } = this.copy(name, value);
+    const differences = old?.root && copy.root ? findDifferences(old.root, copy.root, name) : [];
+    const hasSameText = old?.text === copy.text && old.isObject === copy.isObject;
+    if (hasSameText && differences.length === 0) return;
+    this.known.set(key, copy);
+
+    const isShort = old && !hasSameText && old.text.length <= MAX_OLD_VALUE;
+    const canList = differences.length > 0 && (hasSameText || differences.length <= MAX_DIFFERENCES);
+    if (canList && !isShort) yield* this.changesInside(name, differences, objects);
+    else yield this.wholeChange(name, value, old);
+  }
+
+  // What it remembers of a value. It does not keep objects, so that the program can still free their memory.
+  copy(name, value) {
     // The text of a secret is only to see if it changed.
     const text = this.describer.describe(value);
-    if (old?.text === text && old.isObject === isObject(value)) return;
-    // It does not keep objects, so that the program can still free their memory.
-    this.known.set(key, { text, isObject: isObject(value), value: isObject(value) ? undefined : value });
+    if (!isObject(value)) return { copy: { text, isObject: false, value } };
+    if (this.describer.isSecret(name)) return { copy: { text, isObject: true } };
+    const { root, objects } = takeSnapshot(value, this.describer);
+    return { copy: { text, isObject: true, root }, objects };
+  }
 
-    const shown = this.describer.describeNamed(name, value);
-    const canShowOld = old && shown !== HIDDEN && old.text.length <= MAX_OLD_VALUE;
-    yield { name, text: shown, isNew: !old, was: canShowOld ? old.text : undefined };
+  wholeChange(name, value, old) {
+    const text = this.describer.describeNamed(name, value);
+    const canShowOld = old && text !== HIDDEN && old.text.length <= MAX_OLD_VALUE;
+    return { type: "variable", name, text, isNew: !old, was: canShowOld ? old.text : undefined };
+  }
+
+  // `differences` are the ones of differences.js, and `objects` the ones of snapshot.js.
+  *changesInside(name, differences, objects) {
+    for (const { path, old, node } of differences.slice(0, MAX_DIFFERENCES)) {
+      const oldText = old && this.nodeText(old);
+      const was = oldText?.length <= MAX_OLD_VALUE ? oldText : undefined;
+      if (node) yield { type: "variable", name: path, text: this.nodeText(node, objects), isNew: !old, was };
+      else yield { type: "gone", name: path, was };
+    }
+    const count = differences.length - MAX_DIFFERENCES;
+    if (count > 0) yield { type: "more", name, count };
+  }
+
+  // Undefined for an old object, which is not there any more.
+  nodeText(node, objects) {
+    if (node.isSecret) return HIDDEN;
+    if (node.kind) return objects && this.describer.describe(objects.get(node));
+    return node.text ?? this.describer.describe(node.value);
   }
 }

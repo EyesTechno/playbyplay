@@ -28,4 +28,14 @@ const KINDS_OF_KEYS = [
 
 const SECRET = new RegExp(`${WORDS.join("|")}|^pwd$|(${KINDS_OF_KEYS.join("|")})[_-]?key`, "i");
 
-export const isSecretName = (name) => SECRET.test(name);
+// The same names come again and again, and looking for all the words is slow.
+const MAX_KNOWN = 1000;
+const known = new Map();
+
+export function isSecretName(name) {
+  const answer = known.get(name);
+  if (answer !== undefined) return answer;
+  const isSecret = SECRET.test(name);
+  if (known.size < MAX_KNOWN) known.set(name, isSecret);
+  return isSecret;
+}

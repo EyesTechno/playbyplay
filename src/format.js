@@ -46,6 +46,16 @@ const FORMATS = {
     return `${INDENT}${paint("name", name)} = ${text}${note}`;
   },
 
+  gone({ name, was }, paint) {
+    const old = was === undefined ? "" : ` (was ${was})`;
+    return `${INDENT}${paint("name", name)} ${paint("dim", `is gone${old}`)}`;
+  },
+
+  more({ name, count }, paint) {
+    const changes = count === 1 ? "change" : "changes";
+    return `${INDENT}${paint("dim", `... ${formatNumber(count)} more ${changes} in ${name}`)}`;
+  },
+
   slow({ milliseconds }, paint) {
     return `${INDENT}${paint("dim", `took ${formatDuration(milliseconds)}`)}`;
   },

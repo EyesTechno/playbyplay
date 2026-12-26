@@ -342,3 +342,36 @@ process.stdout.write(calls.join())`;
   assert.equal(stdout, "");
   assert.match(text, /user = \{ tags: \['a'\] \}/);
 });
+
+shows(
+  "shows where a long or deep value changed",
+  `const board = Array.from({ length: 5 }, () => Array(20).fill(0))
+const state = { user: { cart: { lines: [{ sku: 'a', product: { price: 10, amount: 1 } }] } }, seen: new Map([['b', []]]) }
+function change() {
+  'use trace'
+  board[3][15]++
+  state.user.cart.lines[0].product.amount = 2
+  state.seen.get('b').push({ 'a b': 1 })
+  delete state.user.cart.lines[0].sku
+  state.user.cart.lines = [1, 2, 3, 4, 5]
+}
+change()`,
+  `
+    change #1 app.mjs:3
+            board = [${`[${"0, ".repeat(10)}... 10 more], `.repeat(5).slice(0, 159)}...
+            state = { user: { cart: { lines: [...] } }, seen: Map(1) { 'b' => [] } }
+        5 |   board[3][15]++
+            board[3][15] = 1 (was 0)
+        6 |   state.user.cart.lines[0].product.amount = 2
+            state.user.cart.lines[0].product.amount = 2 (was 1)
+        7 |   state.seen.get('b').push({ 'a b': 1 })
+            state.seen.get('b')[0] = { 'a b': 1 }
+        8 |   delete state.user.cart.lines[0].sku
+            state.user.cart.lines[0].sku is gone (was 'a')
+        9 |   state.user.cart.lines = [1, 2, 3, 4, 5]
+            state.user.cart.lines[0] = 1 (changed)
+            state.user.cart.lines[1] = 2
+            state.user.cart.lines[2] = 3
+            ... 2 more changes in state
+            returns undefined (time)`,
+);

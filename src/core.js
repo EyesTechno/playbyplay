@@ -13,6 +13,9 @@
 //   call        a function starts
 //   line        a line is about to run: line, text, isCut (it goes on in the next one)
 //   variable    it is new or has another value: name, text, isNew, was (the old text, if it is short)
+//               `name` can also be a place inside a variable, such as "state.lines[3].price"
+//   gone        something that was inside a variable: name, was
+//   more        a variable has other changes inside, and there are too many to show: name, count
 //   slow        the last line took a while: milliseconds
 //   repeat      lines that ran without events: times, from, to, isRunning
 //   return      text, milliseconds
