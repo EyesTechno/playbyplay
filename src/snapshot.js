@@ -5,6 +5,8 @@ const { getOwnPropertyDescriptor, getPrototypeOf } = Reflect;
 
 // How many values it copies from inside of one, with the ones near the top first.
 const MAX_VALUES = 500;
+// How many objects inside another it goes into. The place of a change has all of them in its name.
+const MAX_DEPTH = 10;
 
 // The classes that it looks into if the name of the property starts with `_`. Others are often the state of a library,
 // such as `_readableState` of a stream, which changes all the time.
@@ -38,7 +40,7 @@ class Copier {
     this.describer = describer;
   }
 
-  // `parents` is { object, parents } of the object around the value.
+  // `parents` is { object, depth, parents } of the object around the value.
   node(value, { key, parents } = {}) {
     const { describer } = this;
     if (value === null || value === undefined) return { value };
@@ -53,7 +55,8 @@ class Copier {
     if (name.startsWith("_") && !DATA.has(className)) return { text: `${describer.className(value)} {...}` };
     const node = { kind, className };
     this.objects.set(node, value);
-    this.waiting.push({ node, object: value, parents });
+    const depth = (parents?.depth ?? 0) + 1;
+    if (depth <= MAX_DEPTH) this.waiting.push({ node, around: { object: value, depth, parents } });
     return node;
   }
 
@@ -71,11 +74,10 @@ class Copier {
 
   copyInside() {
     // More are added while it goes through them.
-    for (const { node, object, parents } of this.waiting) {
+    for (const { node, around } of this.waiting) {
       if (this.valuesLeft <= 0) return;
       try {
-        const around = { object, parents };
-        Object.assign(node, node.kind === "map" ? this.mapEntries(object, around) : this.properties(object, around));
+        Object.assign(node, node.kind === "map" ? this.mapEntries(around) : this.properties(around));
       } catch {
         // It only pretends to be a map, such as Object.create(Map.prototype).
       }
@@ -83,7 +85,8 @@ class Copier {
   }
 
   // The items of a list, or the properties of another object.
-  properties(object, parents) {
+  properties(parents) {
+    const { object } = parents;
     const listSize = intrinsics.listSize(object);
     const keys = listSize === undefined ? intrinsics.keys(object) : undefined;
     const size = listSize ?? keys.length;
@@ -102,7 +105,8 @@ class Copier {
     return this.node(property.value, place);
   }
 
-  mapEntries(map, parents) {
+  mapEntries(parents) {
+    const { object: map } = parents;
     const size = intrinsics.mapSize(map);
     const iterator = intrinsics.mapEntries(map);
     const entries = new Map();

@@ -55,6 +55,19 @@ test("does not go through all the holes of a list", () => {
   assert.deepEqual(changesOf(list, () => Object.assign(list, { 3: 1 })), ["value[3]"]);
 });
 
+test("does not go into a long chain of objects", () => {
+  const value = { level: 1 };
+  let last = value;
+  for (let level = 2; level <= 12; level++) {
+    last.next = { level };
+    last = last.next;
+  }
+  const change = () => {
+    for (let item = value; item; item = item.next) item.level++;
+  };
+  assert.equal(changesOf(value, change).at(-1), `value${".next".repeat(9)}.level`);
+});
+
 test("does not run code of the program, and ends with circular values", () => {
   const fail = () => assert.fail("it ran");
   const value = {
