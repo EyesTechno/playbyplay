@@ -1,0 +1,326 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { trace } from "./helpers.js";
+
+// The text with lines that start in the first column, without the empty ones at the ends.
+const lines = (text) => text.replace(/^\n/, "").replaceAll(/^ {4}/gm, "").trimEnd();
+
+function shows(name, source, expected, options) {
+  test(name, (t) => {
+    const result = trace(t, source, options);
+    assert.equal(result.trace.trimEnd(), lines(expected));
+  });
+}
+
+shows(
+  "shows each line, the variables that change and the result",
+  `function average(prices) {
+  'use trace'
+  let sum = 0
+  for (const price of prices) {
+    sum += price
+  }
+  return sum / prices.length
+}
+average([10, 20])`,
+  `
+    average #1 app.mjs:1
+            prices = [10, 20]
+        3 |   let sum = 0
+            sum = 0
+        4 |   for (const price of prices) {
+            price = 10
+        5 |     sum += price
+            sum = 10 (was 0)
+        4 |   for (const price of prices) {
+            price = 20 (was 10)
+        5 |     sum += price
+            sum = 30 (was 10)
+        7 |   return sum / prices.length
+            returns 15 (time)`,
+);
+
+shows(
+  "shows the error, and where it is caught",
+  `function read(user) {
+  'use trace'
+  return user.name.first
+}
+function safe(user) {
+  'use trace'
+  try {
+    return read(user)
+  } catch (error) {
+    return 'nobody'
+  }
+}
+safe({})`,
+  `
+    safe #1 app.mjs:5
+            user = {}
+        8 |     return read(user)
+
+    read #1 app.mjs:1
+            user = {}
+        3 |   return user.name.first
+            throws TypeError: Cannot read properties of undefined (reading 'first') (time)
+
+    safe #1 goes on
+        9 |   } catch (error) {
+            error = TypeError: Cannot read properties of undefined (reading 'first')
+       10 |     return 'nobody'
+            returns 'nobody' (time)`,
+);
+
+shows(
+  "says which call goes on when several run at once",
+  `const load = async (id) => {
+  'use trace'
+  await null
+  return id
+}
+await Promise.all([load('a'), load('b')])`,
+  `
+    load #1 app.mjs:1
+            id = 'a'
+        3 |   await null
+
+    load #2 app.mjs:1
+            id = 'b'
+        3 |   await null
+
+    load #1 goes on
+        4 |   return id
+            returns 'a' (time)
+
+    load #2 goes on
+        4 |   return id
+            returns 'b' (time)`,
+);
+
+shows(
+  "shows lines that repeat only some times",
+  `function count(limit) {
+  'use trace'
+  let i = 0
+  while (i < limit) {
+    i++
+  }
+  return i
+}
+count(10_000)`,
+  `
+    count #1 app.mjs:1
+            limit = 10000
+        3 |   let i = 0
+            i = 0
+        4 |   while (i < limit) {
+        5 |     i++
+            i = 1 (was 0)
+        4 |   while (i < limit) {
+        5 |     i++
+            i = 2 (was 1)
+        4 |   while (i < limit) {
+            ... lines 4 to 5, 9,998 more times
+            i = 10000 (was 2)
+        7 |   return i
+            returns 10000 (time)`,
+  { env: { PLAYBYPLAY_REPEAT: "2" } },
+);
+
+shows(
+  "shows the line of an error even if it ran too often",
+  `function names(users) {
+  'use trace'
+  for (const user of users) {
+    user.name.trim()
+  }
+}
+try { names([{ name: '' }, { name: '' }, {}]) } catch {}`,
+  `
+    names #1 app.mjs:1
+            users = [{ name: '' }, { name: '' }, {}]
+        3 |   for (const user of users) {
+            user = { name: '' }
+        4 |     user.name.trim()
+            ... lines 3 to 4, 2 more times
+            user = {} (was { name: '' })
+        4 |     user.name.trim()
+            throws TypeError: Cannot read properties of undefined (reading 'trim') (time)`,
+  { env: { PLAYBYPLAY_REPEAT: "1" } },
+);
+
+shows(
+  "shows only some calls of a function, and later only errors",
+  `const check = (value) => {
+  'use trace'
+  if (value === 3) throw new Error('three')
+}
+for (const value of [1, 2, 3]) try { check(value) } catch {}`,
+  `
+    check #1 app.mjs:1
+            value = 1
+        3 |   if (value === 3) throw new Error('three')
+            returns undefined (time)
+
+    check ran 1 times. From now on it only shows errors.
+
+    check #3 goes on
+            throws Error: three (time)`,
+  { env: { PLAYBYPLAY_CALLS: "1" } },
+);
+
+shows(
+  "shows `this` and the variables from outside that the function changes",
+  `let total = 0
+class Cart {
+  items = []
+  add(price) {
+    'use trace'
+    this.items.push(price)
+    total += price
+  }
+}
+new Cart().add(5)`,
+  `
+    Cart.add #1 app.mjs:4
+            price = 5
+            this = Cart { items: [] }
+            total = 0
+        6 |     this.items.push(price)
+            this = Cart { items: [5] } (was Cart { items: [] })
+        7 |     total += price
+            total = 5 (was 0)
+            returns undefined (time)`,
+);
+
+shows(
+  "says when a generator is closed before its end",
+  `function* numbers() {
+  'use trace'
+  yield 1
+  yield 2
+}
+for (const number of numbers()) break`,
+  `
+    numbers #1 app.mjs:1
+        3 |   yield 1
+            stops early (time)`,
+);
+
+shows(
+  "shows a parameter and a result that are missing, but not a var before its line",
+  `function find(list, wanted) {
+  'use trace'
+  var found = list.find((item) => item === wanted)
+  return found
+}
+find([1])`,
+  `
+    find #1 app.mjs:1
+            list = [1]
+            wanted = undefined
+        3 |   var found = list.find((item) => item === wanted)
+            found = undefined
+        4 |   return found
+            returns undefined (time)`,
+);
+
+shows(
+  "shows the result of a function that has another one with the name of a variable",
+  `function odd(isEmpty) {
+  'use trace'
+  var name = 1
+  function name() {}
+  if (isEmpty) return
+  return name
+}
+odd(true)
+odd(false)`,
+  `
+    odd #1 app.cjs:1
+            isEmpty = true
+            name = [Function name]
+        3 |   var name = 1
+            name = 1 (was [Function name])
+        5 |   if (isEmpty) return
+            returns undefined (time)
+
+    odd #2 app.cjs:1
+            isEmpty = false
+            name = [Function name]
+        3 |   var name = 1
+            name = 1 (was [Function name])
+        5 |   if (isEmpty) return
+        6 |   return name
+            returns 1 (time)`,
+  { name: "app.cjs" },
+);
+
+shows(
+  "hides secrets, also the ones that a function returns",
+  `function getToken(password) {
+  'use trace'
+  const headers = { cookie: password }
+  return password + headers.cookie
+}
+getToken('hunter2')`,
+  `
+    getToken #1 app.mjs:1
+            password = <hidden>
+        3 |   const headers = { cookie: password }
+            headers = { cookie: <hidden> }
+        4 |   return password + headers.cookie
+            returns <hidden> (time)`,
+);
+
+shows(
+  "shows the original line of TypeScript",
+  `const double = (value: number): number => {
+  'use trace'
+  const result: number = value * 2
+  return result as number
+}
+double(2)`,
+  `
+    double #1 app.mts:1
+            value = 2
+        3 |   const result: number = value * 2
+            result = 4
+        4 |   return result as number
+            returns 4 (time)`,
+  {
+    name: "app.mts",
+    args: process.features.typescript ? [] : ["--experimental-strip-types"],
+  },
+);
+
+test("says how long a slow line took", (t) => {
+  const source = `async function wait() {
+  'use trace'
+  await new Promise((resolve) => setTimeout(resolve, 60))
+  return 1
+}
+await wait()`;
+  assert.match(trace(t, source).trace, /setTimeout\(resolve, 60\)\)\n {8}took \d\d+ ms\n {4}4 \| {3}return 1/);
+});
+
+test("says that an endless loop is still running", (t) => {
+  const source = `function endless() {
+  'use trace'
+  let rounds = 0
+  const end = Date.now() + 1500
+  while (Date.now() < end) rounds++
+}
+endless()`;
+  const news = /\.\.\. line 5, [\d,]+ more times and still running\n {8}rounds = \d+ \(was \d+\)/;
+  assert.match(trace(t, source).trace, news);
+});
+
+test("has colors only if it should", (t) => {
+  const source = "(() => { 'use trace' })()";
+  const hasColors = (env) => trace(t, source, { env }).trace.includes("\x1b[");
+  assert.equal(hasColors({}), false);
+  assert.equal(hasColors({ FORCE_COLOR: "1" }), true);
+  assert.equal(hasColors({ FORCE_COLOR: "1", NO_COLOR: "1" }), false);
+});
