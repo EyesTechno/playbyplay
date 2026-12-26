@@ -60,6 +60,19 @@ test("says that it cannot trace a function with `with`", () => {
   });
 });
 
+test("says that a directive after other code does nothing", () => {
+  const source = "let a = 1\n'use trace'\nfunction f() {\n  a++\n  'use trace: a'\n}\nfunction g() {\n  'use trace'\n}";
+  const { problems } = change(source);
+  const reason = "this 'use trace' does nothing. It goes before all the code of a function or a file";
+  assert.deepEqual(problems, [`app.js:2: ${reason}`, `app.js:5: ${reason}`]);
+});
+
+test("says that a file cannot have a condition, and traces it", () => {
+  const { code, problems } = change("'use trace if a'\nfunction f(a) {}");
+  assert.deepEqual(problems, ["app.js:1: a file can only have 'use trace', without conditions or expressions"]);
+  assert.match(code, /__playbyplay__/);
+});
+
 test("the core does not need Node.js", () => {
   const folder = join(import.meta.dirname, "..", "src");
   const files = new Set(["core.js"]);

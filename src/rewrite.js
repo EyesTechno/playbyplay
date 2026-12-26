@@ -1,5 +1,5 @@
 import { parse } from "acorn";
-import { readDirective } from "./directive.js";
+import { findLostDirectives, readDirective } from "./directive.js";
 import { Editor } from "./editor.js";
 import { FunctionRewriter } from "./function-rewriter.js";
 import { ENTER, findFrameName } from "./names.js";
@@ -32,7 +32,8 @@ export function rewrite(source, options) {
   const editor = new Editor(source, tokens);
   const lines = original.split(LINE_BREAK);
   const addFileSite = (site) => addSite({ file, text: lines[site.line - 1] ?? "", ...site });
-  const problems = [];
+  const placeOf = (node) => `${file}:${findPlace(node.loc.start).line}`;
+  const problems = findMistakes(tree, placeOf);
   const isForAll = readDirective(tree) !== undefined;
 
   for (const { node, name, isInWith, ...around } of findFunctions(tree)) {
@@ -41,7 +42,7 @@ export function rewrite(source, options) {
     const isIncluded = all || (isForAll && !(isShortArrow(node) && name === NO_NAME));
     if (!ownDirective && !isIncluded) continue;
     const directive = ownDirective ?? { watches: [] };
-    const place = `${file}:${findPlace(node.loc.start).line}`;
+    const place = placeOf(node);
     if (isInWith || contains(node.body, "WithStatement")) {
       problems.push(`${place}: cannot trace ${name}, because it uses "with"`);
       continue;
@@ -55,6 +56,17 @@ export function rewrite(source, options) {
   if (editor.edits.length === 0) return { code: undefined, problems };
   if (start) editor.insert(startOfCode(tree), start);
   return { code: editor.apply(), problems, map: hasMap ? makeSourceMap(file, editor) : undefined };
+}
+
+// What the person has to know about the directives that are not the ones of a function.
+function findMistakes(tree, placeOf) {
+  const reason = "this 'use trace' does nothing. It goes before all the code of a function or a file";
+  const mistakes = findLostDirectives(tree).map((node) => `${placeOf(node)}: ${reason}`);
+  const { condition, watches, problem } = readDirective(tree) ?? { watches: [] };
+  if (condition || watches.length > 0 || problem) {
+    mistakes.push(`${placeOf(tree.body[0])}: a file can only have 'use trace', without conditions or expressions`);
+  }
+  return mistakes;
 }
 
 const samePlace = ({ line }) => ({ line, isExact: true });
