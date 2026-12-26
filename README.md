@@ -54,6 +54,53 @@ It works with ES modules, CommonJS, and TypeScript that Node.js runs itself. In 
 
 Without playbyplay, `'use trace'` does nothing. If you forget one in your code, nothing changes.
 
+### In Vitest and Vite
+
+Add the plugin to `vitest.config.ts` or `vite.config.ts`, and run Vitest or `vite` as always:
+
+```js
+import { defineConfig } from 'vitest/config'
+import playbyplay from 'playbyplay/vite'
+
+export default defineConfig({
+  plugins: [playbyplay()],
+})
+```
+
+It is not in v0.1.0. Until the next version, install it with `github:EyesTechno/playbyplay`.
+
+Vitest shows the trace under the name of the test, with the lines of your own TypeScript or JSX file:
+
+```
+stderr | cart.test.ts > adds the tax
+
+total #1 cart.ts:5
+        items = [{ kind: 1, price: 10 }]
+    7 |   let sum: number = 0
+        sum = 0
+    8 |   for (const { kind, price } of items) {
+        kind = 1
+        price = 10
+    9 |     if (kind === Kind.Book) sum += price
+   10 |     else sum += price * 1.1
+        sum = 11 (was 0)
+   12 |   return sum
+        returns 11 (2.3 ms)
+```
+
+With `vite`, the trace of the page is in the console of the browser, with colors. The one of code that Vite runs in Node.js is in the terminal. `vite build` never has a trace: its result is the same as without the plugin.
+
+We tried it with these versions:
+
+| | Versions |
+| --- | --- |
+| Vitest and Vite | 5.1 and 8.4, 4.1 and 7.3, 3.2 and 6.4, 2.1 and 5.4 |
+| Pools of Vitest | `forks`, `threads`, `vmForks`, `vmThreads`, and its browser mode with Vitest 5.1 |
+| Browsers, with Vite 8.4 | Chromium 161, Firefox 162, WebKit 27.2 |
+| Files | `.js`, `.ts`, `.tsx` with React, and `.vue` |
+
+The options are the environment variables below, such as `PLAYBYPLAY_REPEAT=100 npx vitest`.
+
 ## What it shows
 
 - Each line before it runs, and then each variable that is new or changed, with the old value.
@@ -63,7 +110,7 @@ Without playbyplay, `'use trace'` does nothing. If you forget one in your code, 
 - Which call a line belongs to. If several run at once, it says `load #2 goes on`.
 - A line that repeats, 10 times in each call, and then `... lines 4 to 5, 9,998 more times`. If it fails, it shows the last one with its variables. If it never ends, it says that it is still running.
 
-The trace goes to stderr, so it does not mix with the output of your program: `npx playbyplay app.js 2> trace.txt` writes it to a file. It has colors only in a terminal, and none with `NO_COLOR`.
+With the command, the trace goes to stderr, so it does not mix with the output of your program: `npx playbyplay app.js 2> trace.txt` writes it to a file. It has colors only in a terminal, and none with `NO_COLOR`.
 
 | Option | Environment variable | What it does |
 | --- | --- | --- |
@@ -87,19 +134,26 @@ We compare programs with and without a trace, and they have to do the same:
 | --- | --- |
 | Random programs, with loops, labels, closures, generators, async and `try` | 93,592 programs, no differences |
 | The tests of acorn, express, js-yaml, lodash, marked, qs and semver, with all their functions traced | The same tests pass, all of them |
+| With Vitest, the tests of Fuse.js, Immer, ufo and Zustand, with all their functions traced | The same tests pass, all of them |
+| The same with Vue, and a shorter trace | 4,417 of 4,420 tests pass. One of the others has to end in 100 ms, and two count calls of `replace` |
 
 [verify](verify) has the numbers and how to repeat it. These things are different:
 
-- **Speed.** On our computer, a line that runs without being shown costs around 0.3 microseconds, each line of the trace around 20, and starting the program 45 ms more. That is little for normal code, but a loop that only adds numbers was 350 times slower. Objects with many thousands of properties are slow to show.
+- **Speed.** On our computer, a line that runs without being shown costs around 0.3 microseconds, each line of the trace around 20, and starting the program 45 ms more. For Vitest, starting with the plugin took as long as without it. That is little for normal code, but a loop that only adds numbers was 350 times slower. Objects with many thousands of properties are slow to show.
+- **Functions of JavaScript.** The trace uses some of them too, so a test that replaces `String.prototype.replace` to count its calls counts more. `Object.keys`, `Array.isArray` and the console are safe.
 - **Depth.** A function with a trace needs more space for each call, so a very deep recursion fails earlier, at around 60% of the depth.
 - **Text.** `String(traced)` returns the code with the calls. Tools that send a function to another place as text, such as `page.evaluate` of Playwright, fail with a traced function.
 - **Errors.** The lines in the stack are the same. The column can be another one if several statements share a line, and in the first line of a loop. If the error ends the program, Node.js writes a line of code above the stack. That line can have the added calls in it, such as `$$.r =`, and in CommonJS it does not appear.
 
 ## What it does not do
 
-- **It does not work in browsers or with bundlers**, such as Vite or webpack. There `'use trace'` does nothing.
-- It does not work in test runners that load the files themselves, such as Jest and Vitest. `node --test` and Mocha work.
-- No JSX, and no TypeScript that Node.js cannot run, such as `enum`.
+- **It does not work in Jest, or with other bundlers**, such as webpack. There `'use trace'` does nothing. Vitest, `node --test` and Mocha work. Jest runs the tests in a closed space, and an ES module such as playbyplay only gets in with the experimental `--experimental-vm-modules`.
+- Without Vite, no JSX, and no TypeScript that Node.js cannot run, such as `enum`.
+- With Vite, it only follows the files that Vite changes. The packages in `node_modules` are normally not among them.
+- With Vite 7 and older, it does not see `'use trace'` in a constructor with parameters such as `private name: string`.
+- In Vitest, the coverage of a file with a trace is a little different. Take the traces out before you measure it.
+- In Vitest, a loop that never ends only shows that it is still running, and not the lines before it.
+- In a browser, it only recognizes proxies made after the first file with a trace loads. Showing an older one runs its code.
 - It does not trace arrow functions without braces, functions with the old `with`, or code from `eval`.
 - It compares what it shows. A change in item 50 of a list, or deep inside an object, does not appear.
 - Proxies are only shown as `[Proxy]`.

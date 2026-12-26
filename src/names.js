@@ -2,6 +2,9 @@
 
 // The global function that starts a call.
 export const ENTER = "__playbyplay__";
+// The one that finds the tracer of a file, for files that bring their own description, and the function with it.
+export const OPEN = `${ENTER}open`;
+export const DESCRIBE_FILE = `${ENTER}file`;
 
 const FIRST = "$_";
 const SECOND = "$_pqzjkvwxyabcdefghilmnorstuPQZJKVWXYABCDEFGHILMNORSTU0123456789";

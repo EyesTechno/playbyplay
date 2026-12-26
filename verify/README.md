@@ -37,6 +37,24 @@ It runs the tests of each package twice, the second time with all the functions 
 
 A package that runs in several processes counts its functions once for each. The tests of lodash remove parts of JavaScript, such as `Object.create`, and load lodash again. acorn needs them, so that only works because the check remembers the code from the first time.
 
+The same with packages that use Vitest, on the same day. `verify/vitest-config.js` adds the plugin to the configuration of each package:
+
+| Package | Vitest | Functions | Calls | Without | With | Time |
+| --- | --- | --- | --- | --- | --- | --- |
+| Fuse.js 7.5.0 | 2.1 | 269 | 17,344 | 390 pass | 390 pass | 4.1 s, 5.3 s |
+| Immer 11.2.26 | 3.2 | 4,225 | 7,088,336 | 4,714 pass | 4,714 pass | 4.1 s, 15.6 s |
+| ufo 1.6.4 | 4.1 | 510 | 4,087 | 489 pass | 489 pass | 1.2 s, 1.6 s |
+| Vue 3.5.48 | 4.1 | 111,350 | 7,103,635 | 4,420 pass | 4,417 pass | 52.6 s, 132.7 s |
+| Zustand 5.1.1 | 5.1 | 365 | 3,730 | 298 pass | 298 pass | 4.7 s, 5.1 s |
+
+Vue only has the trace of the first call of each function. With all of it, five tests of `Suspense` that wait 5 ms for something else, and one with a limit of 5 seconds, are too slow. The three that still fail are one that has to end in 100 ms, and two that count the calls of `String.prototype.replace`, which the trace uses too.
+
+It found one mistake: a test of Immer counts the calls of `Object.keys`, and it also counted the ones of the trace.
+
+## Browsers
+
+`node verify/browser.js` opens a page with and without a trace in Chromium, Firefox and WebKit. Its first lines say what it needs.
+
 ## Speed
 
 ```bash

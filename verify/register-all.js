@@ -1,33 +1,10 @@
-// Traces all the functions of the files in TRACED_FOLDERS, separated by commas, and writes nothing. Each process adds
-// how many functions, calls and events it had to the file TRACED_COUNTS.
-import { appendFileSync } from "node:fs";
+// Traces all the functions of the files in TRACED_FOLDERS, separated by commas, and counts what happens.
 import { registerHooks } from "node:module";
-import { types } from "node:util";
-import { createFormatter, createTracer, ENTER, rewrite } from "../src/core.js";
+import { ENTER, rewrite } from "../src/core.js";
+import { createCountingTracer, writeCounts } from "./count-events.js";
 
-const { TRACED_FOLDERS, TRACED_COUNTS } = process.env;
-const folders = TRACED_FOLDERS.split(",");
-const counts = { functions: 0, calls: 0, events: 0, characters: 0 };
-
-const format = createFormatter({ hasColors: true });
-const tracer = createTracer({
-  isProxy: types.isProxy,
-  onEvent: (event) => {
-    counts.events++;
-    counts.characters += format(event).length;
-  },
-});
-
-const addSite = (site) => {
-  // Only the first site of each function has a name.
-  if (site.name) counts.functions++;
-  return tracer.addSite(site);
-};
-
-const enter = (...args) => {
-  counts.calls++;
-  return tracer.enter(...args);
-};
+const folders = process.env.TRACED_FOLDERS.split(",");
+const { addSite, enter } = createCountingTracer();
 Object.defineProperty(globalThis, ENTER, { value: enter });
 
 // The tests of lodash load it again after they remove parts of JavaScript that acorn needs.
@@ -57,5 +34,4 @@ registerHooks({
   },
 });
 
-const write = appendFileSync;
-process.on("exit", () => write(TRACED_COUNTS, `${JSON.stringify(counts)}\n`));
+process.on("exit", writeCounts);

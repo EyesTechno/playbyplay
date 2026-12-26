@@ -51,7 +51,7 @@ export class Describer {
       case "symbol":
         return escapeUnsafe(intrinsics.symbolText(value));
       case "number":
-        return Object.is(value, -0) ? "-0" : String(value);
+        return intrinsics.is(value, -0) ? "-0" : String(value);
       case "function":
         return this.isProxy(value) ? "[Proxy]" : describeFunction(value);
       case "object":
@@ -64,7 +64,7 @@ export class Describer {
   object(object, parents) {
     if (this.isProxy(object)) return "[Proxy]";
     if (parents.includes(object)) return "[Circular]";
-    if (Array.isArray(object)) return this.array(object, parents);
+    if (intrinsics.isArray(object)) return this.array(object, parents);
     try {
       return this.special(object, parents) ?? this.plain(object, parents);
     } catch {
@@ -87,7 +87,7 @@ export class Describer {
   plain(object, parents) {
     const name = this.className(object) ?? "Object";
     const label = name === "Object" ? "" : `${name} `;
-    const keys = Object.keys(object);
+    const keys = intrinsics.keys(object);
     const inside = [...parents, object];
     const content = this.braces(keys.length, parents, (index) => {
       const key = keys[index];

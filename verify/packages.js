@@ -20,22 +20,25 @@ function runOrStop(command, args, options) {
   if (status !== 0) throw new Error(`${command} ${args.join(" ")} failed: ${stderr}`);
 }
 
-function install({ name, repository, tag, hasBuild }, folder) {
+function install({ name, repository, tag, manager, hasBuild }, folder) {
   const target = join(folder, name);
   if (existsSync(target)) return;
   runOrStop("git", ["clone", "-q", "--depth", "1", "--branch", tag, `https://github.com/${repository}`, target]);
-  runOrStop("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: target });
+  if (manager) runOrStop("npx", ["--yes", manager, "install", "--ignore-scripts"], { cwd: target });
+  else runOrStop("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: target });
   if (hasBuild) runOrStop("npm", ["run", "build"], { cwd: target });
 }
 
-function test({ name, folders, args, summary }, folder) {
+function test({ name, folders, args, settings, summary }, folder) {
   const cwd = join(folder, name);
   const countsFile = join(folder, `${name}.counts`);
   rmSync(countsFile, { force: true });
 
-  const plain = runTests(args, { cwd });
+  const plainEnv = { ...process.env, NO_COLOR: "1" };
+  const plain = runTests(args, { cwd, env: plainEnv });
   const env = {
-    ...process.env,
+    ...plainEnv,
+    ...settings,
     NODE_OPTIONS: `--import=${REGISTER}`,
     TRACED_FOLDERS: folders.map((traced) => join(cwd, traced)).join(),
     TRACED_COUNTS: countsFile,
