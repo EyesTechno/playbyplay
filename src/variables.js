@@ -1,3 +1,4 @@
+import { is } from "./intrinsics.js";
 import { HIDDEN } from "./secrets.js";
 
 // Longer old values are not repeated.
@@ -38,7 +39,7 @@ export class Variables {
     const old = this.known.get(key);
     // A `var` exists from the start, but its line did not run yet.
     if (!old && isHoisted && value === undefined) return;
-    if (old && !old.isObject && Object.is(old.value, value)) return;
+    if (old && !old.isObject && is(old.value, value)) return;
 
     // The text of a secret is only to see if it changed.
     const text = this.describer.describe(value);

@@ -324,3 +324,21 @@ test("has colors only if it should", (t) => {
   assert.equal(hasColors({ FORCE_COLOR: "1" }), true);
   assert.equal(hasColors({ FORCE_COLOR: "1", NO_COLOR: "1" }), false);
 });
+
+test("does not use the functions that the program replaces", (t) => {
+  const source = `const calls = []
+for (const [owner, name] of [[Object, 'keys'], [Object, 'is'], [Array, 'isArray']]) {
+  const original = owner[name]
+  owner[name] = (...args) => { calls.push(name); return original(...args) }
+}
+function read(user) {
+  'use trace'
+  let id = 1
+  id = 2
+}
+read({ tags: ['a'] })
+process.stdout.write(calls.join())`;
+  const { stdout, trace: text } = trace(t, source);
+  assert.equal(stdout, "");
+  assert.match(text, /user = \{ tags: \['a'\] \}/);
+});

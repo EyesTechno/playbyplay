@@ -2,6 +2,9 @@
 // change them, and they ignore what a class puts in their place.
 const { apply, getOwnPropertyDescriptor, getPrototypeOf } = Reflect;
 
+export const { isArray } = Array;
+export const { is, keys } = Object;
+
 const callable = (method) => (object) => apply(method, object, []);
 const getter = (prototype, name) => callable(getOwnPropertyDescriptor(prototype, name).get);
 
