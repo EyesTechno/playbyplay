@@ -1,3 +1,5 @@
+// `Buffer` is imported, because the program can remove the global one.
+import { Buffer } from "node:buffer";
 import { openSync, writeSync } from "node:fs";
 
 // The program could change it later.

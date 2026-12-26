@@ -1,4 +1,7 @@
+// `Buffer` and `process` are imported, because the program can remove the global ones.
+import { Buffer } from "node:buffer";
 import { stripTypeScriptTypes } from "node:module";
+import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { isMainThread, threadId } from "node:worker_threads";
 import { rewrite } from "./core.js";
