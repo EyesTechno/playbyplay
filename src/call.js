@@ -77,13 +77,15 @@ export class Call {
   }
 
   // Returns the error, to throw it again.
-  fail(error) {
+  fail(error, siteId, values) {
     this.ending = "error";
     this.error = error;
     safely(() => {
       // The line with the error is the most important one, also if it ran too often to show it.
       if (this.skipped) this.show(this.skipped.siteId, this.skipped.values);
+      this.update(siteId, values);
     });
+    this.lineStart = this.tools.now();
     return error;
   }
 

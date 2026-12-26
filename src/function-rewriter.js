@@ -77,10 +77,12 @@ export class FunctionRewriter {
     return `const ${this.frame}=${this.enter}(${site},${this.read(scope)},[${readers}]${condition});`;
   }
 
-  catchAndLeave() {
-    const { frame } = this;
+  // The line with the error can have changed variables before. Here only the ones of the whole function can be read.
+  catchAndLeave(scope) {
+    const { node, frame } = this;
     const error = `${frame}e`;
-    return `}catch(${error}){${HIDE_LINE}throw ${frame}.fail(${error})}finally{${frame}.exit()}`;
+    const fail = `${frame}.fail(${error},${this.site(node.loc.end, scope)},${this.read(scope)})`;
+    return `}catch(${error}){${HIDE_LINE}throw ${fail}}finally{${frame}.exit()}`;
   }
 
   functionBody(enter, scope) {
@@ -97,7 +99,7 @@ export class FunctionRewriter {
     const lastScope = this.statements(statements, scope);
     editor.insert(end, `;${this.call("end", node.loc.end, lastScope)};`);
     editor.insert(end, this.leave);
-    if (canCatch) editor.insert(end, this.catchAndLeave());
+    if (canCatch) editor.insert(end, this.catchAndLeave(scope));
   }
 
   // `(a) => a * 2` becomes `(a) => {const $$=...;try{$$.line(1,[a]);$$.r= a * 2;$$.result(2,[a]);return $$.r}catch...}`.
@@ -110,7 +112,7 @@ export class FunctionRewriter {
     // The body can be in parentheses, which its node does not have.
     editor.insert(editor.arrowBefore(node.body.start).end, `{${enter}try{${line};${frame}.r=`);
     // Another short arrow, or the statement around, can end at the same place, after this one.
-    editor.insertFirst(node.end, `;${result};return ${frame}.r;${this.catchAndLeave()}}`);
+    editor.insertFirst(node.end, `;${result};return ${frame}.r;${this.catchAndLeave(scope)}}`);
   }
 
   // The functions of a function can go in the block of a `try`, unless they share their name with something else. Then

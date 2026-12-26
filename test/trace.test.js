@@ -73,6 +73,35 @@ safe({})`,
 );
 
 shows(
+  "shows what the line with the error changed before it failed",
+  `let tries = 0
+function reserve(stock, order) {
+  for (const { name, count } of order) {
+    if (stock[name] < count) throw new Error('not enough ' + name)
+    stock[name] -= count
+  }
+}
+function buy(stock, order) {
+  'use trace'
+  const done = true
+  tries++; reserve(stock, order)
+  return done
+}
+try { buy({ apple: 5, pear: 1 }, [{ name: 'apple', count: 2 }, { name: 'pear', count: 3 }]) } catch {}`,
+  `
+    buy #1 app.mjs:8
+            stock = { apple: 5, pear: 1 }
+            order = [{ name: 'apple', count: 2 }, { name: 'pear', count: 3 }]
+            tries = 0
+       10 |   const done = true
+            done = true
+       11 |   tries++; reserve(stock, order)
+            tries = 1 (was 0)
+            stock = { apple: 3, pear: 1 } (was { apple: 5, pear: 1 })
+            throws Error: not enough pear (time)`,
+);
+
+shows(
   "says which call goes on when several run at once",
   `const load = async (id) => {
   'use trace'
