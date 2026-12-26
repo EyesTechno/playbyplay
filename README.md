@@ -150,7 +150,7 @@ With `--json`, each line of the file is an event, and [src/core.js](src/core.js)
 
 ### Secrets
 
-It writes `<hidden>` for variables, properties and results of functions with names such as `password`, `token`, `secret`, `cookie` or `apiKey`, unless they are `true`, `false` or missing. It only looks at names. A password in a variable called `text` is shown, and so is one written in a line of your code. Look at a trace before you share it.
+It writes `<hidden>` for variables, properties and results of functions with names such as `password`, `token`, `secret`, `cookie` or `apiKey`, unless they are `true`, `false`, empty or missing. It only looks at names. A password in a variable called `text` is shown, and so is one written in a line of your code. Look at a trace before you share it.
 
 ## Does it change what my program does?
 

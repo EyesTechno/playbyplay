@@ -100,6 +100,7 @@ test("hides values with names of secrets", () => {
   assert.equal(describe(address), "URL(https://ana:<hidden>@example.com/?page=2&api_key=<hidden>#token=<hidden>)");
   // To know that it is missing helps, and it is not a secret.
   assert.equal(describer.describeNamed("secret", undefined), "undefined");
+  assert.equal(describer.describeNamed("secret", ""), "''");
   assert.equal(new Describer({ showSecrets: true }).describe({ password: "p" }), "{ password: 'p' }");
 });
 
