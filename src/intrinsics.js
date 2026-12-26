@@ -12,10 +12,11 @@ export const typedArrayPrototype = getPrototypeOf(Uint8Array.prototype);
 // Undefined for other objects.
 const typedArrayName = getter(typedArrayPrototype, Symbol.toStringTag);
 export const typedArrayLength = getter(typedArrayPrototype, "length");
+export const isTypedArray = (object) => typedArrayName(object) !== undefined;
 // How many items a list has, or undefined for other objects.
 export function listSize(object) {
   if (isArray(object)) return object.length;
-  return typedArrayName(object) ? typedArrayLength(object) : undefined;
+  return isTypedArray(object) ? typedArrayLength(object) : undefined;
 }
 
 export const arrayBufferSize = getter(ArrayBuffer.prototype, "byteLength");
