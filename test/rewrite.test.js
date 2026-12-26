@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { rewrite } from "../src/core.js";
+
+const change = (source, options) => rewrite(source, { file: "app.js", addSite: () => 0, ...options });
+
+test("does not change a file without the directive", () => {
+  assert.equal(change("const text = 'use trace'; function f() { text; 'use trace' }").code, undefined);
+});
+
+test("only changes the function with the directive", () => {
+  const { code } = change("function a() { b() }\nfunction b() { 'use trace' }");
+  assert.ok(code.startsWith("function a() { b() }\nfunction b() { 'use trace';const "));
+});
+
+test("keeps each line and each statement in its place", () => {
+  const source = `function f(list) {
+  'use trace'
+  let sum = 0
+  while (sum < 5) {
+    sum += list.length
+  }
+  return sum
+}`;
+  const lines = change(source).code.split("\n");
+  assert.equal(lines.length, 8);
+  assert.ok(lines[2].startsWith("  let sum = 0;"));
+  assert.ok(lines[4].startsWith("    sum += list.length"));
+  assert.equal(lines[6].indexOf("sum"), "  return ".length);
+});
+
+test("uses names that the program does not have", () => {
+  const { code } = change("function f($$) { 'use trace'; return $$ }");
+  assert.match(code, /;const \$_=__playbyplay__\(/);
+});
+
+test("says that it cannot trace a function with `with`", () => {
+  const source = "function f(object) {\n  'use trace'\n  with (object) name\n}";
+  assert.deepEqual(change(source, { sourceTypes: ["commonjs"] }), {
+    code: undefined,
+    problems: ['app.js:1: cannot trace f, because it uses "with"'],
+  });
+});
+
+test("the core does not need Node.js", () => {
+  const folder = join(import.meta.dirname, "..", "src");
+  const files = new Set(["core.js"]);
+  // Files that are added here are also visited.
+  for (const file of files) {
+    const imports = readFileSync(join(folder, file), "utf8").matchAll(/ from "(.*)";/g);
+    for (const [, name] of imports) {
+      if (name.startsWith("./")) files.add(name.slice(2));
+      else assert.equal(name, "acorn", `${file} imports ${name}`);
+    }
+  }
+  assert.ok(files.size > 5);
+});

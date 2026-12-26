@@ -1,0 +1,2 @@
+* text=auto eol=lf
+test/programs/windows.js -text

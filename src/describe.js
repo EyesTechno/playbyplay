@@ -1,0 +1,238 @@
+import * as intrinsics from "./intrinsics.js";
+import { HIDDEN, isSecretName } from "./secrets.js";
+import { cut, escapeUnsafe, formatNumber } from "./text.js";
+
+const { getOwnPropertyDescriptor, getPrototypeOf } = Reflect;
+
+const MAX_DEPTH = 3;
+const MAX_ITEMS = 10;
+const MAX_VALUES = 60;
+const MAX_STRING = 80;
+const MAX_NAME = 80;
+const MAX_LENGTH = 160;
+
+const SIMPLE_KEY = /^[\w$]+$/;
+
+// Turns values into short text without running any code of the program: no getters, no toString and no proxies.
+export class Describer {
+  // A value can have others inside, and this is how many of them it can still show.
+  valuesLeft;
+
+  // `isProxy` says if an object is a proxy, which JavaScript itself cannot know. Without it, proxies run their code.
+  constructor({ isProxy = () => false, showSecrets = false } = {}) {
+    this.isProxy = isProxy;
+    this.showSecrets = showSecrets;
+  }
+
+  describe(value) {
+    this.valuesLeft = MAX_VALUES;
+    try {
+      return cut(this.value(value, []), MAX_LENGTH);
+    } catch {
+      // For example the variables of a module that is not ready yet.
+      return "[cannot be shown]";
+    }
+  }
+
+  // The value of something with a name, which can be the one of a secret.
+  describeNamed(name, value) {
+    const isEmpty = value === undefined || value === null;
+    return this.isSecret(name) && !isEmpty ? HIDDEN : this.describe(value);
+  }
+
+  // `parents` are the objects around the value.
+  value(value, parents) {
+    this.valuesLeft--;
+    switch (typeof value) {
+      case "string":
+        return describeString(value);
+      case "bigint":
+        return `${value}n`;
+      case "symbol":
+        return escapeUnsafe(intrinsics.symbolText(value));
+      case "number":
+        return Object.is(value, -0) ? "-0" : String(value);
+      case "function":
+        return this.isProxy(value) ? "[Proxy]" : describeFunction(value);
+      case "object":
+        return value === null ? "null" : this.object(value, parents);
+      default:
+        return String(value);
+    }
+  }
+
+  object(object, parents) {
+    if (this.isProxy(object)) return "[Proxy]";
+    if (parents.includes(object)) return "[Circular]";
+    if (Array.isArray(object)) return this.array(object, parents);
+    try {
+      return this.special(object, parents) ?? this.plain(object, parents);
+    } catch {
+      // It only pretends to be special, such as Object.create(Map.prototype).
+      return this.plain(object, parents);
+    }
+  }
+
+  array(array, parents) {
+    const name = this.className(array) ?? "Array";
+    const label = name === "Array" ? "" : `${name} `;
+    if (parents.length >= MAX_DEPTH && array.length) return `${label}[...]`;
+    const items = this.list(array.length, (index) => {
+      const property = getOwnPropertyDescriptor(array, index);
+      return property ? this.property(property, [...parents, array]) : "<empty>";
+    });
+    return `${label}[${items}]`;
+  }
+
+  plain(object, parents) {
+    const name = this.className(object) ?? "Object";
+    const label = name === "Object" ? "" : `${name} `;
+    const keys = Object.keys(object);
+    const inside = [...parents, object];
+    const content = this.braces(keys.length, parents, (index) => {
+      const key = keys[index];
+      const keyText = SIMPLE_KEY.test(key) ? key : describeString(key);
+      if (this.isSecret(key)) return `${keyText}: ${HIDDEN}`;
+      return `${keyText}: ${this.property(getOwnPropertyDescriptor(object, key), inside)}`;
+    });
+    return `${label}${content}`;
+  }
+
+  // The kinds of objects whose content is not in their properties. Returns undefined for the others.
+  special(object, parents) {
+    const name = this.className(object);
+    for (const prototype of this.prototypes(object)) {
+      switch (prototype) {
+        case Map.prototype:
+          return this.map(object, name, parents);
+        case Set.prototype:
+          return this.set(object, name, parents);
+        case Date.prototype:
+          return describeDate(object);
+        case RegExp.prototype:
+          return cut(escapeUnsafe(intrinsics.patternText(object)), MAX_STRING);
+        case ArrayBuffer.prototype:
+          return `ArrayBuffer(${intrinsics.arrayBufferSize(object)})`;
+        case DOMException.prototype:
+          return describeError(intrinsics.domErrorName(object), intrinsics.domErrorMessage(object));
+        case Error.prototype:
+          return this.error(object, name);
+        case intrinsics.typedArrayPrototype:
+          return this.typedArray(object, name);
+      }
+    }
+    return undefined;
+  }
+
+  map(map, name, parents) {
+    const size = intrinsics.mapSize(map);
+    const entries = intrinsics.mapEntries(map);
+    const inside = [...parents, map];
+    const content = this.braces(size, parents, () => {
+      const [key, value] = intrinsics.nextOfMap(entries).value;
+      const isHidden = typeof key === "string" && this.isSecret(key);
+      return `${this.value(key, inside)} => ${isHidden ? HIDDEN : this.value(value, inside)}`;
+    });
+    return `${name}(${size}) ${content}`;
+  }
+
+  set(set, name, parents) {
+    const size = intrinsics.setSize(set);
+    const values = intrinsics.setValues(set);
+    const inside = [...parents, set];
+    const content = this.braces(size, parents, () => this.value(intrinsics.nextOfSet(values).value, inside));
+    return `${name}(${size}) ${content}`;
+  }
+
+  typedArray(array, name) {
+    const length = intrinsics.typedArrayLength(array);
+    return `${name}(${length}) [${this.list(length, (index) => this.value(array[index], []))}]`;
+  }
+
+  // Without the stack, because making its text can run code of the program.
+  error(error, className = "Error") {
+    const ownName = this.data(error, "name");
+    const hasOwnName = typeof ownName === "string" && ownName !== "Error";
+    return describeError(hasOwnName ? ownName : className, this.data(error, "message"));
+  }
+
+  braces(size, parents, describeItem) {
+    if (size === 0) return "{}";
+    return parents.length >= MAX_DEPTH ? "{...}" : `{ ${this.list(size, describeItem)} }`;
+  }
+
+  // The first items, and how many are left.
+  list(length, describeItem) {
+    const items = [];
+    const count = Math.min(length, MAX_ITEMS);
+    while (items.length < count && this.valuesLeft > 0) items.push(describeItem(items.length));
+    if (items.length < length) items.push(`... ${formatNumber(length - items.length)} more`);
+    return items.join(", ");
+  }
+
+  property(property, parents) {
+    if (property.get) return "[Getter]";
+    if (property.set) return "[Setter]";
+    return this.value(property.value, parents);
+  }
+
+  isSecret(name) {
+    return !this.showSecrets && isSecretName(name);
+  }
+
+  className(object) {
+    const constructor = this.data(object, "constructor");
+    if (typeof constructor !== "function" || this.isProxy(constructor)) return undefined;
+    return ownName(constructor);
+  }
+
+  // The value of a property of an object or its prototypes, or undefined if it is a getter.
+  data(object, name) {
+    for (const owner of [object, ...this.prototypes(object)]) {
+      const property = getOwnPropertyDescriptor(owner, name);
+      if (property) return property.value;
+    }
+    return undefined;
+  }
+
+  // It stops at a proxy, which could answer anything.
+  prototypes(object) {
+    const found = [];
+    let prototype = getPrototypeOf(object);
+    while (prototype && !this.isProxy(prototype)) {
+      found.push(prototype);
+      prototype = getPrototypeOf(prototype);
+    }
+    return found;
+  }
+}
+
+function describeString(text) {
+  const start = escapeUnsafe(text.slice(0, MAX_STRING).replaceAll("\\", "\\\\"));
+  const hidden = text.length - MAX_STRING;
+  const more = hidden > 0 ? `... ${formatNumber(hidden)} more characters` : "";
+  if (start.includes("'") && !start.includes('"')) return `"${start}"${more}`;
+  return `'${start.replaceAll("'", "\\'")}'${more}`;
+}
+
+function describeFunction(value) {
+  const kind = intrinsics.functionText(value).startsWith("class") ? "class" : "Function";
+  const name = ownName(value);
+  return name ? `[${kind} ${name}]` : `[${kind}]`;
+}
+
+function describeDate(date) {
+  const isValid = !Number.isNaN(intrinsics.dateTime(date));
+  return `Date(${isValid ? intrinsics.dateText(date) : "invalid"})`;
+}
+
+function describeError(name, message) {
+  const hasMessage = typeof message === "string" && message !== "";
+  return cut(escapeUnsafe(hasMessage ? `${name}: ${message}` : name), MAX_LENGTH);
+}
+
+// The name of a function, or undefined if it has none or a class made it something else.
+function ownName(value) {
+  const name = getOwnPropertyDescriptor(value, "name")?.value;
+  return typeof name === "string" && name ? cut(escapeUnsafe(name), MAX_NAME) : undefined;
+}

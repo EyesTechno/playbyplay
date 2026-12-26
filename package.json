@@ -1,0 +1,36 @@
+{
+  "name": "playbyplay",
+  "version": "0.1.0",
+  "description": "See what a function does, line by line: put 'use trace' in it and run your program",
+  "keywords": [
+    "trace",
+    "debug",
+    "debugging",
+    "console.log",
+    "pysnooper",
+    "typescript"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/EyesTechno/playbyplay.git"
+  },
+  "exports": "./src/register.js",
+  "bin": {
+    "playbyplay": "bin/playbyplay.js"
+  },
+  "files": [
+    "bin",
+    "src"
+  ],
+  "engines": {
+    "node": ">=22.15"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\""
+  },
+  "dependencies": {
+    "acorn": "^8.16.0"
+  }
+}

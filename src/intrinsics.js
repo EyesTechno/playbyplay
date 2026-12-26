@@ -1,0 +1,43 @@
+// The functions of JavaScript that read inside objects. They are taken before the program runs, because the program can
+// change them, and they ignore what a class puts in their place.
+const { apply, getOwnPropertyDescriptor, getPrototypeOf } = Reflect;
+
+const callable = (method) => (object) => apply(method, object, []);
+const getter = (prototype, name) => callable(getOwnPropertyDescriptor(prototype, name).get);
+
+export const typedArrayPrototype = getPrototypeOf(Uint8Array.prototype);
+export const typedArrayLength = getter(typedArrayPrototype, "length");
+export const arrayBufferSize = getter(ArrayBuffer.prototype, "byteLength");
+
+export const mapSize = getter(Map.prototype, "size");
+export const mapEntries = callable(Map.prototype.entries);
+export const nextOfMap = callable(new Map().entries().next);
+
+export const setSize = getter(Set.prototype, "size");
+export const setValues = callable(Set.prototype.values);
+export const nextOfSet = callable(new Set().values().next);
+
+export const dateTime = callable(Date.prototype.getTime);
+export const dateText = callable(Date.prototype.toISOString);
+export const symbolText = callable(Symbol.prototype.toString);
+export const functionText = callable(Function.prototype.toString);
+
+export const domErrorName = getter(DOMException.prototype, "name");
+export const domErrorMessage = getter(DOMException.prototype, "message");
+
+const patternSource = getter(RegExp.prototype, "source");
+const PATTERN_FLAGS = [
+  { flag: "d", isSet: getter(RegExp.prototype, "hasIndices") },
+  { flag: "g", isSet: getter(RegExp.prototype, "global") },
+  { flag: "i", isSet: getter(RegExp.prototype, "ignoreCase") },
+  { flag: "m", isSet: getter(RegExp.prototype, "multiline") },
+  { flag: "s", isSet: getter(RegExp.prototype, "dotAll") },
+  { flag: "u", isSet: getter(RegExp.prototype, "unicode") },
+  { flag: "v", isSet: getter(RegExp.prototype, "unicodeSets") },
+  { flag: "y", isSet: getter(RegExp.prototype, "sticky") },
+];
+
+export function patternText(pattern) {
+  const flags = PATTERN_FLAGS.filter(({ isSet }) => isSet(pattern)).map(({ flag }) => flag);
+  return `/${patternSource(pattern)}/${flags.join("")}`;
+}

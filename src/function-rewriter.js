@@ -1,0 +1,255 @@
+import { ENTER } from "./names.js";
+import { createScope, describeScope, readScope, withDeclaration, withNames, withoutNames } from "./scope.js";
+import {
+  allDeclaredNames,
+  assignedNames,
+  blockFunctionNames,
+  declarationNames,
+  isLexical,
+  lexicalNames,
+  paramNames,
+  patternNames,
+  usesThis,
+  varNames,
+} from "./syntax.js";
+
+// Nothing runs at their own line. What they have inside has its own lines.
+const WITHOUT_LINE = new Set([
+  "FunctionDeclaration",
+  "EmptyStatement",
+  "BlockStatement",
+  "LabeledStatement",
+  "TryStatement",
+  "DoWhileStatement",
+]);
+const LOOPS = new Set(["ForStatement", "ForInStatement", "ForOfStatement", "WhileStatement"]);
+const JUMPS = new Set(["ReturnStatement", "ThrowStatement", "BreakStatement", "ContinueStatement"]);
+const WITHOUT_BLOCK = new Set(["ExpressionStatement", "VariableDeclaration", "ReturnStatement", "ThrowStatement"]);
+
+// Node.js prints the line of an error that ends the program, unless it has this text. Here it would be our code.
+const HIDE_LINE = "/* node-do-not-add-exception-line */";
+
+// Adds the calls to one function. For example, `let a = 1` and `return a` become:
+//
+//   const $$=__playbyplay__(0,[],[]);try{;$$.line(1,[]);
+//   let a = 1;$$.line(2,[a]);
+//   $$.r = a;$$.result(3,[a]);return $$.r;
+//
+// The first argument is the number of the site, which has what the tracer needs to know about the place. The second one
+// has the values of the variables. The new code goes at the end of the line before, so that each statement stays in its
+// column and the positions in errors are still right.
+export class FunctionRewriter {
+  lastLine;
+  lastSite;
+  // What to add where the function ends, if there is no `finally` for it.
+  leave;
+
+  constructor(node, { editor, frame, addSite }) {
+    this.node = node;
+    this.editor = editor;
+    this.frame = frame;
+    this.addSite = addSite;
+  }
+
+  run(name, outsideNames) {
+    const { node, editor, frame } = this;
+    const scope = createScope({ params: paramNames(node), vars: varNames(node) });
+    const statements = node.body.body.filter(({ directive }) => directive === undefined);
+    const directives = node.body.body.filter(({ directive }) => directive !== undefined);
+    const start = directives.at(-1)?.end ?? node.body.start + 1;
+    const end = node.body.end - 1;
+    const canCatch = this.canCatch();
+    this.leave = canCatch ? "" : `${frame}.exit();`;
+
+    const outerNames = this.outerNames(outsideNames);
+    const readers = outerNames.map((outerName) => `()=>${outerName}`);
+    const site = this.site(node.loc.start.line, scope, { name, outerNames });
+    editor.insert(start, `;const ${frame}=${ENTER}(${site},${readScope(scope)},[${readers}]);`);
+    if (canCatch) editor.insert(start, "try{");
+
+    const lastScope = this.statements(statements, scope);
+    editor.insert(end, `;${this.call("end", node.loc.end.line, lastScope)};`);
+    editor.insert(end, this.leave);
+    if (!canCatch) return;
+    const error = `${frame}e`;
+    editor.insert(end, `}catch(${error}){${HIDE_LINE}throw ${frame}.fail(${error})}finally{${frame}.exit()}`);
+  }
+
+  // The functions of a function can go in the block of a `try`, unless they share their name with something else. Then
+  // the trace does not show the errors.
+  canCatch() {
+    const { node } = this;
+    const names = lexicalNames(node.body.body.filter(({ type }) => type === "FunctionDeclaration"));
+    const others = new Set([...varNames(node), ...paramNames(node), ...blockFunctionNames(node), "arguments"]);
+    const areUnique = new Set(names).size === names.length;
+    return areUnique && !names.some((name) => others.has(name));
+  }
+
+  // The variables from outside that the function changes, and `this`. The tracer reads them with care, because they may
+  // not be ready, as `this` before super().
+  outerNames(outsideNames) {
+    const ownNames = allDeclaredNames(this.node);
+    const changed = assignedNames(this.node).filter((name) => outsideNames.has(name) && !ownNames.has(name));
+    return usesThis(this.node) ? ["this", ...changed] : changed;
+  }
+
+  site(line, scope, more) {
+    this.lastSite = this.addSite({ line, variables: describeScope(scope), ...more });
+    return this.lastSite;
+  }
+
+  call(method, line, scope, more) {
+    return `${this.frame}.${method}(${this.site(line, scope, more)},${readScope(scope)})`;
+  }
+
+  // The call for the line where a node starts. A loop shows its line in each round, and others only once if there are
+  // several in the same line.
+  lineCall(node, scope, { method = "line", isLoop = false, ...more } = {}) {
+    const { start, end } = node.loc;
+    const isShown = isLoop || start.line !== this.lastLine;
+    const isCut = WITHOUT_BLOCK.has(node.type) && end.line > start.line;
+    this.lastLine = start.line;
+    return this.call(method, start.line, scope, { isShown, isCut, ...more });
+  }
+
+  insertBefore(node, text) {
+    this.editor.insert(this.editor.tokenBefore(node.start).end, text);
+  }
+
+  // Returns the scope after the last one.
+  statements(statements, outerScope) {
+    let scope = withoutNames(outerScope, lexicalNames(statements));
+    for (const statement of statements) {
+      this.statement(statement, scope);
+      if (statement.type === "VariableDeclaration") scope = withDeclaration(scope, statement);
+    }
+    return scope;
+  }
+
+  block(node, outerScope) {
+    const scope = this.statements(node.body, outerScope);
+    const last = node.body.at(-1);
+    if (!node.body.some(isLexical) || JUMPS.has(last.type)) return;
+    // The variables of the block end with it, so this is the last time to see them.
+    this.editor.insert(last.end, `;${this.call("look", last.loc.end.line, scope)};`);
+  }
+
+  // The content of an `if` or a loop, which can be a statement without a block. `start` is code to run first.
+  body(node, scope, start = "") {
+    if (node.type === "BlockStatement") {
+      this.editor.insert(node.start + 1, start);
+      this.block(node, scope);
+      return;
+    }
+    this.insertBefore(node, `{${start}`);
+    this.statement(node, scope);
+    this.editor.insert(node.end, "}");
+  }
+
+  // `first` is the node where the statement starts, which is another one if it has labels.
+  statement(node, scope, first = node) {
+    if (!WITHOUT_LINE.has(node.type)) {
+      const isLoop = LOOPS.has(node.type);
+      this.insertBefore(first, `;${this.lineCall(node, scope, { isLoop })};`);
+    }
+    this[node.type]?.(node, scope, first);
+  }
+
+  BlockStatement(node, scope) {
+    this.block(node, scope);
+  }
+
+  LabeledStatement(node, scope, first) {
+    this.statement(node.body, scope, first);
+  }
+
+  // `$$.r =` is as long as `return`, so the value stays in its column. It is a property because a variable would give
+  // its name to a function without one.
+  ReturnStatement(node, scope) {
+    const { editor, frame } = this;
+    if (!node.argument) {
+      this.insertBefore(node, `${this.call("end", node.loc.start.line, scope)};${this.leave}`);
+      return;
+    }
+    if (node.argument.type === "SequenceExpression") {
+      editor.replace(node.start, "return".length, `${frame}.r=(`);
+      editor.insert(node.argument.end, ")");
+    } else {
+      editor.replace(node.start, "return".length, `${frame}.r =`);
+    }
+    const result = this.call("result", node.loc.end.line, scope);
+    editor.insert(node.end, `;${result};${this.leave}return ${frame}.r;`);
+  }
+
+  IfStatement(node, scope) {
+    this.body(node.consequent, scope);
+    if (node.alternate) this.body(node.alternate, scope);
+  }
+
+  ForStatement(node, outerScope) {
+    const { editor } = this;
+    const hasDeclaration = node.init?.type === "VariableDeclaration";
+    const scope = hasDeclaration ? withDeclaration(outerScope, node.init) : outerScope;
+    const nextRound = this.lineCall(node, scope, { isLoop: true });
+    if (node.update) {
+      editor.insert(node.update.start, `${nextRound},`);
+    } else {
+      const closing = editor.tokenBefore(node.body.start);
+      editor.insert(closing.start, nextRound);
+    }
+    this.body(node.body, scope);
+  }
+
+  // `while (x)` is the same as `for(; (x);)`, which has a place for code between the rounds and is as long.
+  WhileStatement(node, scope) {
+    this.editor.replace(node.start, "while".length, "for(;");
+    this.insertBefore(node.body, `;${this.lineCall(node, scope, { isLoop: true })})`);
+    this.body(node.body, scope);
+  }
+
+  DoWhileStatement(node, scope) {
+    this.lastLine = node.loc.start.line;
+    this.body(node.body, scope);
+    this.editor.insert(node.test.start, `${this.lineCall(node.test, scope, { isLoop: true })},`);
+  }
+
+  ForInStatement(node, scope) {
+    this.forEach(node, scope);
+  }
+
+  ForOfStatement(node, scope) {
+    this.forEach(node, scope);
+  }
+
+  forEach(node, scope) {
+    const firstRound = this.lastSite;
+    const hasDeclaration = node.left.type === "VariableDeclaration";
+    const names = hasDeclaration ? declarationNames(node.left) : patternNames(node.left);
+    // The variables of the loop already have their next value here, so they are for the next line.
+    const lineScope = withoutNames(scope, [...names, ...hiddenNames(node.body)]);
+    const nextRound = this.lineCall(node, lineScope, { method: "nextRound", isLoop: true, firstRound });
+    const bodyScope = hasDeclaration ? withDeclaration(scope, node.left) : scope;
+    this.body(node.body, bodyScope, `;${nextRound};`);
+  }
+
+  TryStatement({ block, handler, finalizer }, scope) {
+    this.block(block, scope);
+    if (handler) {
+      const names = patternNames(handler.param);
+      const lineScope = withoutNames(scope, [...names, ...hiddenNames(handler.body)]);
+      const line = this.lineCall(handler, lineScope);
+      this.body(handler.body, withNames(scope, names, handler.start), `;${line};`);
+    }
+    if (finalizer) this.block(finalizer, scope);
+  }
+
+  // The program can jump to any case, so none can read what the ones before it declare.
+  SwitchStatement({ cases }, scope) {
+    const names = cases.flatMap(({ consequent }) => lexicalNames(consequent));
+    const caseScope = withoutNames(scope, names);
+    for (const { consequent } of cases) this.statements(consequent, caseScope);
+  }
+}
+
+// What a block declares, which hides the variables outside with the same names from its start.
+const hiddenNames = (body) => (body.type === "BlockStatement" ? lexicalNames(body.body) : []);

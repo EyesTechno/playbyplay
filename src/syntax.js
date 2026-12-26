@@ -1,0 +1,176 @@
+// Questions about the syntax tree that acorn makes.
+
+const FUNCTIONS = new Set(["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"]);
+const IMPORTS = new Set(["ImportSpecifier", "ImportDefaultSpecifier", "ImportNamespaceSpecifier"]);
+
+export const isFunction = (node) => FUNCTIONS.has(node.type);
+const isNode = (value) => typeof value?.type === "string";
+
+export const children = (node) => Object.values(node).flat().filter(isNode);
+
+// Calls `visit` with everything inside a node, and goes on inside those for which it does not return false.
+export function walk(node, visit) {
+  for (const child of children(node)) {
+    if (visit(child) !== false) walk(child, visit);
+  }
+}
+
+export function contains(node, type) {
+  let isFound = false;
+  walk(node, (child) => {
+    isFound ||= child.type === type;
+    return !isFound;
+  });
+  return isFound;
+}
+
+// The variables in { a, b: [c = 1, ...d] } and similar.
+export function patternNames(pattern) {
+  switch (pattern?.type) {
+    case "Identifier":
+      return [pattern.name];
+    case "ObjectPattern":
+      return pattern.properties.flatMap((property) => patternNames(property.value ?? property.argument));
+    case "ArrayPattern":
+      return pattern.elements.flatMap(patternNames);
+    case "AssignmentPattern":
+      return patternNames(pattern.left);
+    case "RestElement":
+      return patternNames(pattern.argument);
+    default:
+      return [];
+  }
+}
+
+export const paramNames = (node) => node.params.flatMap(patternNames);
+export const declarationNames = (node) => node.declarations.flatMap(({ id }) => patternNames(id));
+
+export const isLexical = (node) => node.type === "VariableDeclaration" && node.kind !== "var";
+
+// What `let`, `const`, `class` and `function` declare directly in a list of statements.
+export function lexicalNames(statements) {
+  return statements.flatMap((statement) => {
+    if (isLexical(statement)) return declarationNames(statement);
+    const isNamed = statement.type === "FunctionDeclaration" || statement.type === "ClassDeclaration";
+    return isNamed ? [statement.id.name] : [];
+  });
+}
+
+// The names that a node declares itself, and not the ones inside it.
+function ownNames(node) {
+  if (node.type === "VariableDeclaration") return declarationNames(node);
+  if (node.type === "CatchClause") return patternNames(node.param);
+  if (IMPORTS.has(node.type)) return [node.local.name];
+  const isNamed = node.type === "FunctionDeclaration" || node.type === "ClassDeclaration";
+  // `export default function () {}` has no name.
+  return isNamed && node.id ? [node.id.name] : [];
+}
+
+// All the names that a function or a file declares, but not the ones of the functions inside.
+export function declaredNames(root) {
+  const names = new Set(isFunction(root) ? paramNames(root) : []);
+  walk(root, (node) => {
+    for (const name of ownNames(node)) names.add(name);
+    return !isFunction(node);
+  });
+  return names;
+}
+
+// The same, with the ones of the functions inside.
+export function allDeclaredNames(root) {
+  const names = declaredNames(root);
+  walk(root, (node) => {
+    if (!isFunction(node)) return;
+    for (const name of declaredNames(node)) names.add(name);
+  });
+  return names;
+}
+
+// What `var` declares in a function.
+export function varNames(root) {
+  const names = new Set();
+  walk(root.body, (node) => {
+    if (node.type === "VariableDeclaration" && node.kind === "var") {
+      for (const name of declarationNames(node)) names.add(name);
+    }
+    return !isFunction(node) && node.type !== "StaticBlock";
+  });
+  return names;
+}
+
+// The functions that are declared in the blocks of a function, and not directly in it.
+export function blockFunctionNames(root) {
+  const direct = new Set(root.body.body);
+  const names = [];
+  walk(root.body, (node) => {
+    if (node.type === "FunctionDeclaration" && !direct.has(node)) names.push(node.id.name);
+    return !isFunction(node);
+  });
+  return names;
+}
+
+// The variables that a function assigns to, and the ones that hold the objects whose properties it assigns to.
+export function assignedNames(root) {
+  const names = new Set();
+  walk(root.body, (node) => {
+    for (const name of assignedByNode(node)) names.add(name);
+  });
+  return [...names];
+}
+
+function assignedByNode(node) {
+  switch (node.type) {
+    case "AssignmentExpression":
+    case "ForInStatement":
+    case "ForOfStatement":
+      return targetNames(node.left);
+    case "UpdateExpression":
+      return targetNames(node.argument);
+    default:
+      return [];
+  }
+}
+
+// `state` for state.user.name = 1.
+function targetNames(target) {
+  let object = target;
+  while (object.type === "MemberExpression") object = object.object;
+  return patternNames(object);
+}
+
+// If it uses its own `this`. The ones in functions and classes inside are others.
+export function usesThis(root) {
+  let isFound = false;
+  walk(root.body, (node) => {
+    isFound ||= node.type === "ThisExpression";
+    const hasOwnThis = node.type === "ClassBody" || (isFunction(node) && node.type !== "ArrowFunctionExpression");
+    return !hasOwnThis;
+  });
+  return isFound;
+}
+
+// The name that a person would call a function by. `parent` is the node around it.
+export function functionName(node, parent, className) {
+  if (node.id) return node.id.name;
+  const unknown = "(anonymous)";
+  switch (parent?.type) {
+    case "MethodDefinition":
+    case "PropertyDefinition":
+      return parent.kind === "constructor" ? `new ${className}` : `${className}.${keyName(parent)}`;
+    case "Property":
+      return keyName(parent);
+    case "VariableDeclarator":
+      return parent.id.name ?? unknown;
+    case "AssignmentPattern":
+    case "AssignmentExpression":
+      return parent.left.name ?? parent.left.property?.name ?? unknown;
+    default:
+      return unknown;
+  }
+}
+
+function keyName({ key, computed }) {
+  if (computed) return "[computed]";
+  if (key.type === "PrivateIdentifier") return `#${key.name}`;
+  return key.name ?? String(key.value);
+}
