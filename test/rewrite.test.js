@@ -86,3 +86,19 @@ test("the core does not need Node.js", () => {
   }
   assert.ok(files.size > 5);
 });
+
+test("a call that is not shown does not collect the variables", () => {
+  const { code } = change(`function f(list) {
+  'use trace: list.length'
+  let sum = 0
+  for (const item of list) { const twice = item * 2; sum += twice }
+  while (sum > 100) sum--
+  if (sum < 0) return
+  return sum
+}
+result = f([1, 2])`);
+  // It has no line(), look() or result(), so using one of them fails.
+  const hidden = { on: false, exit() {}, fail: (error) => error };
+  const run = new Function("__playbyplay__", `let result; ${code}; return result`);
+  assert.equal(run(() => hidden), 6);
+});

@@ -33,12 +33,13 @@ const HIDE_LINE = "/* node-do-not-add-exception-line */";
 
 // Adds the calls to one function. For example, `let a = 1` and `return a` become:
 //
-//   const $$=__playbyplay__(0,[],[]);try{;$$.line(1,[]);
-//   let a = 1;$$.line(2,[a]);
-//   $$.r = a;$$.result(3,[a]);return $$.r;
+//   const $$=__playbyplay__(0,[],[]);try{;$$.on&&$$.line(1,[]);
+//   let a = 1;$$.on&&$$.line(2,[a]);
+//   $$.r = a;$$.on&&$$.result(3,[a]);return $$.r;
 //
 // The first argument is the number of the site, which has what the tracer needs to know about the place. The second one
-// has the values of the variables. The new code goes at the end of the line before, so that each statement stays in its
+// has the values of the variables. Most calls of a function that runs often are not shown, and `on` saves them from
+// making those lists. The new code goes at the end of the line before, so that each statement stays in its
 // column and the positions in errors are still right.
 export class FunctionRewriter {
   lastLine;
@@ -146,7 +147,8 @@ export class FunctionRewriter {
   }
 
   call(method, position, scope, more) {
-    return `${this.frame}.${method}(${this.site(position, scope, more)},${this.read(scope)})`;
+    const { frame } = this;
+    return `${frame}.on&&${frame}.${method}(${this.site(position, scope, more)},${this.read(scope)})`;
   }
 
   // The call for the line where a node starts. A loop shows its line in each round, and others only once if there are

@@ -2,19 +2,12 @@ import { safely } from "./safely.js";
 
 const MAX_ERRORS = 10;
 
-// A call that is not shown, because the condition of its function does not hold. It has the same methods as Call.
+// A call that is not shown, because the condition of its function does not hold. It takes the place of a Call.
 export class HiddenCall {
+  on = false;
   r;
 
-  line() {}
-  nextRound() {}
-  look() {}
-  result() {}
   exit() {}
-
-  end() {
-    this.r = undefined;
-  }
 
   fail(error) {
     return error;
