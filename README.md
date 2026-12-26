@@ -185,6 +185,9 @@ We compare programs with and without a trace, and they have to do the same:
 - It does not trace functions with the old `with`, or code from `eval`.
 - It does not see a change after the first 200 values inside a variable, or below 10 levels. It only shows the `#private` fields of `this`, if the function uses them. You can watch the others.
 - It does not follow a variable from outside if it has an object of a class, or comes from a package, and the function only calls its methods. You can watch those: `'use trace: cart'`.
+- It does not show what `Response` and some other classes of JavaScript have inside. You can watch it: `'use trace: response.status'`.
+- If reading the parameters fails, as in `({ name }) => ...` with `null`, that call is not shown.
+- If a `finally` has a `return`, the error that it hides is not shown.
 - Proxies are only shown as `[Proxy]`. You can watch their properties.
 - If a function has another one inside with the same name as a variable, its errors are not shown.
 
