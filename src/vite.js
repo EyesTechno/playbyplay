@@ -12,6 +12,8 @@ const RUNTIME = "playbyplay/vite-runtime";
 const RUNTIME_FILE = fileURLToPath(new URL("vite-runtime.js", import.meta.url)).replaceAll("\\", "/");
 const STDERR = 2;
 
+const hasDirective = (code) => code.includes("use trace");
+
 // `all` traces all the functions, for tests.
 export default function playbyplay({ all = false } = {}) {
   return {
@@ -24,12 +26,20 @@ export default function playbyplay({ all = false } = {}) {
     // Vitest runs the code of vi.hoisted() before the imports of its file, but after these files.
     config: () => ({ test: { setupFiles: [RUNTIME_FILE] } }),
 
+    // Vitest 5 keeps the code of each file for the next time, and the options could be others then. Vitest 4 calls it
+    // experimental, and older ones do not have it.
+    configureVitest({ defineCacheKeyGenerator, experimental_defineCacheKeyGenerator }) {
+      const define = defineCacheKeyGenerator ?? experimental_defineCacheKeyGenerator;
+      // With `false`, it does not keep the file.
+      define?.(({ sourceCode }) => (all || hasDirective(sourceCode) ? false : undefined));
+    },
+
     // Before Vite looks for it in the packages of the person.
     resolveId: { order: "pre", handler: (id) => (id === RUNTIME ? RUNTIME_FILE : undefined) },
 
     transform(code, id) {
       // Most files end here, without reading their syntax.
-      if (!all && !code.includes("use trace")) return undefined;
+      if (!all && !hasDirective(code)) return undefined;
       const file = shortPath(id.split("?")[0]);
       try {
         const { problems, ...result } = traceFile(code, { file, all, map: this.getCombinedSourcemap() });
