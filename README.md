@@ -184,6 +184,7 @@ We compare programs with and without a trace, and they have to do the same:
 - In a browser, it only recognizes proxies made after the first file with a trace loads. Showing an older one runs its code.
 - It does not trace functions with the old `with`, or code from `eval`.
 - It does not see a change after the first 200 values inside a variable, below 10 levels, or in the `#private` fields of an object. You can watch those.
+- It does not see a change to a variable from outside if the function only calls its methods, as in `seen.add(user)`. You can watch those: `'use trace: seen'`.
 - Proxies are only shown as `[Proxy]`. You can watch their properties.
 - If a function has another one inside with the same name as a variable, its errors are not shown.
 

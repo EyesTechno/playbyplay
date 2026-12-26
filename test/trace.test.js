@@ -511,3 +511,22 @@ sum([{ price: 2 }])`,
     sum #1 goes on
             returns 1 (time)`,
 );
+
+shows(
+  "shows a variable from outside if the function deletes something in it",
+  `const cache = { a: 1, b: { c: 2 } }
+function forget() {
+  'use trace'
+  delete cache.a
+  delete cache.b?.c
+}
+forget()`,
+  `
+    forget #1 app.mjs:2
+            cache = { a: 1, b: { c: 2 } }
+        4 |   delete cache.a
+            cache = { b: { c: 2 } } (was { a: 1, b: { c: 2 } })
+        5 |   delete cache.b?.c
+            cache = { b: {} } (was { b: { c: 2 } })
+            returns undefined (time)`,
+);
