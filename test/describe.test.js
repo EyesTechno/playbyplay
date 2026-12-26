@@ -60,6 +60,12 @@ test("escapes what could change the terminal", () => {
   assert.equal(describe({ "\x1b": 1 }), "{ '\\u{1b}': 1 }");
 });
 
+test("shows what only looks like a secret", () => {
+  assert.equal(describer.describeNamed("tokenize", ["1"]), "['1']");
+  const form = { showPassword: false, isTokenValid: true, password: null };
+  assert.equal(describe(form), "{ showPassword: false, isTokenValid: true, password: null }");
+});
+
 test("hides values with names of secrets", () => {
   const login = { user: "ana", password: "p", API_KEY: "k", accessToken: "t" };
   assert.equal(describe(login), "{ user: 'ana', password: <hidden>, API_KEY: <hidden>, accessToken: <hidden> }");

@@ -46,7 +46,7 @@ class Copier {
     const { describer } = this;
     if (value === null || value === undefined) return { value };
     const name = typeof key === "string" ? key : "";
-    if (describer.isSecret(name)) return { text: describer.describe(value), isSecret: true };
+    if (describer.isHidden(name, value)) return { text: describer.describe(value), isSecret: true };
     if (typeof value !== "object" && typeof value !== "function") return { value };
     if (isAround(value, parents)) return { text: "[Circular]" };
 

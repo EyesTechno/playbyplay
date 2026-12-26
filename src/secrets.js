@@ -6,7 +6,8 @@ const WORDS = [
   "passphrase",
   "passcode",
   "secret",
-  "token",
+  // But not in tokenize or tokenizer, which split a text.
+  "token(?!i[sz])",
   "credential",
   "authorization",
   "cookie",

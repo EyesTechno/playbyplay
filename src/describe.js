@@ -50,8 +50,7 @@ export class Describer {
 
   // The value of something with a name, which can be the one of a secret.
   describeNamed(name, value) {
-    const isEmpty = value === undefined || value === null;
-    return this.isSecret(name) && !isEmpty ? HIDDEN : this.describe(value);
+    return this.isHidden(name, value) ? HIDDEN : this.describe(value);
   }
 
   // `parents` are the objects around the value.
@@ -106,8 +105,8 @@ export class Describer {
     const content = this.braces(keys.length, parents, (index) => {
       const key = keys[index];
       const keyText = SIMPLE_KEY.test(key) ? key : describeString(key);
-      if (this.isSecret(key)) return `${keyText}: ${HIDDEN}`;
-      return `${keyText}: ${this.property(getOwnPropertyDescriptor(object, key), inside)}`;
+      const property = getOwnPropertyDescriptor(object, key);
+      return `${keyText}: ${this.isHidden(key, property.value) ? HIDDEN : this.property(property, inside)}`;
     });
     return `${label}${content}`;
   }
@@ -144,7 +143,7 @@ export class Describer {
     const inside = [...parents, map];
     const content = this.braces(size, parents, () => {
       const [key, value] = intrinsics.nextOfMap(entries).value;
-      const isHidden = typeof key === "string" && this.isSecret(key);
+      const isHidden = typeof key === "string" && this.isHidden(key, value);
       return `${this.value(key, inside)} => ${isHidden ? HIDDEN : this.value(value, inside)}`;
     });
     return `${name}(${size}) ${content}`;
@@ -188,6 +187,12 @@ export class Describer {
     if (property.get) return "[Getter]";
     if (property.set) return "[Setter]";
     return this.value(property.value, parents);
+  }
+
+  // That a secret is missing helps, and so does `hasPassword = true`. Neither says what it is.
+  isHidden(name, value) {
+    const isHarmless = value === undefined || value === null || typeof value === "boolean";
+    return !isHarmless && this.isSecret(name);
   }
 
   isSecret(name) {
