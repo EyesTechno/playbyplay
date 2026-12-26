@@ -11,34 +11,38 @@ const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 //   node      the new one, or undefined if it is gone
 //   old       the old one, or undefined if it is new
 export function findDifferences(old, node, path) {
+  if (!canCompareInside(old, node)) return isSame(old, node) ? [] : [{ path, old, node }];
   const differences = [];
   const pairs = [{ path, old, node }];
   // More are added while it goes through them.
   for (const pair of pairs) {
-    if (!isSameKind(pair)) differences.push(pair);
-    else if (pair.node.kind) pairs.push(...pairsInside(pair));
+    for (const inside of changedPairs(pair)) {
+      if (canCompareInside(inside.old, inside.node)) pairs.push(inside);
+      else differences.push(inside);
+    }
   }
   return differences;
 }
 
-// If two nodes are equal, or can only be different inside.
-function isSameKind({ old, node }) {
-  if (!old || !node || old.kind !== node.kind || old.label !== node.label) return false;
-  return node.kind !== undefined || (old.text === node.text && is(old.value, node.value));
-}
+const canCompareInside = (old, node) => Boolean(old?.kind) && old.kind === node?.kind && old.className === node.className;
 
-// Only what both copies are sure of: a part that did not fit in one of them is not a change. Then the size can say that
-// something changed.
-function pairsInside({ path, old, node }) {
+const isSame = (old, node) => !old.kind && !node.kind && old.text === node.text && is(old.value, node.value);
+
+// What two nodes have inside that is not the same, or that has to be compared inside. It only has what both copies are
+// sure of: a part that did not fit in one of them is not a change. Then the size can say that something changed.
+function changedPairs({ path, old, node }) {
+  if (!old.entries || !node.entries) return [];
   const pairs = [];
-  if (!old.entries || !node.entries) return pairs;
-  const keys = new Set([...old.entries.keys(), ...node.entries.keys()]);
-  for (const key of keys) {
-    const pair = { path: path + pathStep(node.kind, key), old: old.entries.get(key), node: node.entries.get(key) };
-    if ((pair.old || isWhole(old)) && (pair.node || isWhole(node))) pairs.push(pair);
+  const add = (key, one, other) => pairs.push({ path: path + pathStep(node.kind, key), old: one, node: other });
+  for (const [key, inside] of node.entries) {
+    const oldInside = old.entries.get(key);
+    if (oldInside ? !isSame(oldInside, inside) : isWhole(old)) add(key, oldInside, inside);
+  }
+  for (const [key, oldInside] of old.entries) {
+    if (isWhole(node) && !node.entries.has(key)) add(key, oldInside, undefined);
   }
   const sizeName = SIZE_NAMES[node.kind];
-  if (sizeName && !(isWhole(old) && isWhole(node))) {
+  if (sizeName && old.size !== node.size && !(isWhole(old) && isWhole(node))) {
     pairs.push({ path: `${path}.${sizeName}`, old: { value: old.size }, node: { value: node.size } });
   }
   return pairs;

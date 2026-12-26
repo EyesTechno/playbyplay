@@ -13,6 +13,20 @@ const MAX_LENGTH = 160;
 
 const SIMPLE_KEY = /^[\w$]+$/;
 
+// The kinds of objects whose content is not in their properties.
+const SPECIAL = new Set([
+  Map.prototype,
+  Set.prototype,
+  Date.prototype,
+  RegExp.prototype,
+  ArrayBuffer.prototype,
+  DOMException.prototype,
+  Error.prototype,
+  intrinsics.typedArrayPrototype,
+]);
+
+export const isSpecial = (prototype) => SPECIAL.has(prototype);
+
 // Turns values into short text without running any code of the program: no getters, no toString and no proxies.
 export class Describer {
   // A value can have others inside, and this is how many of them it can still show.
@@ -98,7 +112,7 @@ export class Describer {
     return `${label}${content}`;
   }
 
-  // The kinds of objects whose content is not in their properties. Returns undefined for the others.
+  // Returns undefined for objects that are not of the kinds of SPECIAL.
   special(object, parents) {
     const name = this.className(object);
     for (const prototype of this.prototypes(object)) {
@@ -122,15 +136,6 @@ export class Describer {
       }
     }
     return undefined;
-  }
-
-  isSpecial(object) {
-    this.valuesLeft = MAX_VALUES;
-    try {
-      return this.special(object, []) !== undefined;
-    } catch {
-      return false;
-    }
   }
 
   map(map, name, parents) {
@@ -190,16 +195,25 @@ export class Describer {
   }
 
   className(object) {
+    const name = this.rawClassName(object);
+    return name && safeName(name);
+  }
+
+  // The same as it is in the program, which is faster and only good to compare it. Undefined if it has none.
+  rawClassName(object) {
     const constructor = this.data(object, "constructor");
     if (typeof constructor !== "function" || this.isProxy(constructor)) return undefined;
-    return ownName(constructor);
+    return rawName(constructor);
   }
 
   // The value of a property of an object or its prototypes, or undefined if it is a getter.
   data(object, name) {
-    for (const owner of [object, ...this.prototypes(object)]) {
+    let owner = object;
+    // It stops at a proxy, which could answer anything.
+    while (owner && !this.isProxy(owner)) {
       const property = getOwnPropertyDescriptor(owner, name);
       if (property) return property.value;
+      owner = getPrototypeOf(owner);
     }
     return undefined;
   }
@@ -226,8 +240,8 @@ export function describeString(text) {
 
 function describeFunction(value) {
   const kind = intrinsics.functionText(value).startsWith("class") ? "class" : "Function";
-  const name = ownName(value);
-  return name ? `[${kind} ${name}]` : `[${kind}]`;
+  const name = rawName(value);
+  return name ? `[${kind} ${safeName(name)}]` : `[${kind}]`;
 }
 
 function describeDate(date) {
@@ -241,7 +255,9 @@ function describeError(name, message) {
 }
 
 // The name of a function, or undefined if it has none or a class made it something else.
-function ownName(value) {
+function rawName(value) {
   const name = getOwnPropertyDescriptor(value, "name")?.value;
-  return typeof name === "string" && name ? cut(escapeUnsafe(name), MAX_NAME) : undefined;
+  return typeof name === "string" && name ? name : undefined;
 }
+
+const safeName = (name) => cut(escapeUnsafe(name), MAX_NAME);

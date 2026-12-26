@@ -1,9 +1,10 @@
+import { isSpecial } from "./describe.js";
 import * as intrinsics from "./intrinsics.js";
 
-const { getOwnPropertyDescriptor } = Reflect;
+const { getOwnPropertyDescriptor, getPrototypeOf } = Reflect;
 
 // How many values it copies from inside of one, with the ones near the top first.
-const MAX_VALUES = 2000;
+const MAX_VALUES = 500;
 
 // The classes that it looks into if the name of the property starts with `_`. Others are often the state of a library,
 // such as `_readableState` of a stream, which changes all the time.
@@ -14,7 +15,7 @@ const DATA = new Set([undefined, "Object", "Array", "Map"]);
 //
 //   { value }             a text, a number and so on
 //   { text, isSecret }    something that it does not look into, such as a function or a date
-//   { kind, label, size, entries }
+//   { kind, className, size, entries }
 //                         a "list", "object" or "map", with the name of its class, and its nodes by their key. If they
 //                         did not all fit, it has fewer than `size`, or no `entries`
 //
@@ -49,9 +50,9 @@ class Copier {
 
     const kind = this.kindOf(value);
     if (!kind) return { text: describer.describe(value) };
-    const label = describer.className(value);
-    if (name.startsWith("_") && !DATA.has(label)) return { text: `${label} {...}` };
-    const node = { kind, label };
+    const className = describer.rawClassName(value);
+    if (name.startsWith("_") && !DATA.has(className)) return { text: `${describer.className(value)} {...}` };
+    const node = { kind, className };
     this.objects.set(node, value);
     this.waiting.push({ node, object: value, parents });
     return node;
@@ -62,8 +63,11 @@ class Copier {
     const { describer } = this;
     if (typeof object === "function" || describer.isProxy(object)) return undefined;
     if (intrinsics.listSize(object) !== undefined) return "list";
-    if (describer.prototypes(object).includes(Map.prototype)) return "map";
-    return describer.isSpecial(object) ? undefined : "object";
+    // Most objects have only this one.
+    if (getPrototypeOf(object) === Object.prototype) return "object";
+    const prototypes = describer.prototypes(object);
+    if (prototypes.includes(Map.prototype)) return "map";
+    return prototypes.some(isSpecial) ? undefined : "object";
   }
 
   copyInside() {

@@ -22,7 +22,7 @@ test("finds what is new, changed and gone, with the ones near the top first", ()
     delete value.last;
     value.more = undefined;
   };
-  assert.deepEqual(changesOf(value, change), ["value.first", "value.last", "value.more", "value.list[1].id"]);
+  assert.deepEqual(changesOf(value, change), ["value.first", "value.more", "value.last", "value.list[1].id"]);
 });
 
 test("writes a place as in the code", () => {
