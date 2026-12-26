@@ -1,6 +1,6 @@
 import * as intrinsics from "./intrinsics.js";
 import { HIDDEN, isSecretName } from "./secrets.js";
-import { cut, escapeUnsafe, formatNumber } from "./text.js";
+import { cut, cutSafely, escapeUnsafe, formatNumber } from "./text.js";
 
 const { getOwnPropertyDescriptor, getPrototypeOf } = Reflect;
 
@@ -113,31 +113,30 @@ export class Describer {
 
   // Returns undefined for objects that are not of the kinds of SPECIAL.
   special(object, parents) {
-    const name = this.className(object);
     for (const prototype of this.prototypes(object)) {
       switch (prototype) {
         case Map.prototype:
-          return this.map(object, name, parents);
+          return this.map(object, parents);
         case Set.prototype:
-          return this.set(object, name, parents);
+          return this.set(object, parents);
         case Date.prototype:
           return describeDate(object);
         case RegExp.prototype:
-          return cut(escapeUnsafe(intrinsics.patternText(object)), MAX_STRING);
+          return cutSafely(intrinsics.patternText(object), MAX_STRING);
         case ArrayBuffer.prototype:
           return `ArrayBuffer(${intrinsics.arrayBufferSize(object)})`;
         case DOMException.prototype:
           return describeError(intrinsics.domErrorName(object), intrinsics.domErrorMessage(object));
         case Error.prototype:
-          return this.error(object, name);
+          return this.error(object);
         case intrinsics.typedArrayPrototype:
-          return this.typedArray(object, name);
+          return this.typedArray(object);
       }
     }
     return undefined;
   }
 
-  map(map, name, parents) {
+  map(map, parents) {
     const size = intrinsics.mapSize(map);
     const entries = intrinsics.mapEntries(map);
     const inside = [...parents, map];
@@ -146,27 +145,28 @@ export class Describer {
       const isHidden = typeof key === "string" && this.isHidden(key, value);
       return `${this.value(key, inside)} => ${isHidden ? HIDDEN : this.value(value, inside)}`;
     });
-    return `${name}(${size}) ${content}`;
+    return `${this.className(map)}(${size}) ${content}`;
   }
 
-  set(set, name, parents) {
+  set(set, parents) {
     const size = intrinsics.setSize(set);
     const values = intrinsics.setValues(set);
     const inside = [...parents, set];
     const content = this.braces(size, parents, () => this.value(intrinsics.nextOfSet(values).value, inside));
-    return `${name}(${size}) ${content}`;
+    return `${this.className(set)}(${size}) ${content}`;
   }
 
-  typedArray(array, name) {
+  typedArray(array) {
     const length = intrinsics.typedArrayLength(array);
-    return `${name}(${length}) [${this.list(length, (index) => this.value(array[index], []))}]`;
+    return `${this.className(array)}(${length}) [${this.list(length, (index) => this.value(array[index], []))}]`;
   }
 
   // Without the stack, because making its text can run code of the program.
-  error(error, className = "Error") {
+  error(error) {
     const ownName = this.data(error, "name");
     const hasOwnName = typeof ownName === "string" && ownName !== "Error";
-    return describeError(hasOwnName ? ownName : className, this.data(error, "message"));
+    const name = hasOwnName ? ownName : (this.className(error) ?? "Error");
+    return describeError(name, this.data(error, "message"));
   }
 
   braces(size, parents, describeItem) {
@@ -256,7 +256,7 @@ function describeDate(date) {
 
 function describeError(name, message) {
   const hasMessage = typeof message === "string" && message !== "";
-  return cut(escapeUnsafe(hasMessage ? `${name}: ${message}` : name), MAX_LENGTH);
+  return cutSafely(hasMessage ? `${name}: ${message}` : name, MAX_LENGTH);
 }
 
 // The name of a function, or undefined if it has none or a class made it something else.
@@ -265,4 +265,4 @@ function rawName(value) {
   return typeof name === "string" && name ? name : undefined;
 }
 
-const safeName = (name) => cut(escapeUnsafe(name), MAX_NAME);
+const safeName = (name) => cutSafely(name, MAX_NAME);
