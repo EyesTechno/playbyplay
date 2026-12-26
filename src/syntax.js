@@ -140,18 +140,31 @@ export function assignedNames(root) {
 }
 
 function assignedByNode(node) {
+  const isDelete = node.type === "UnaryExpression" && node.operator === "delete";
+  const target = isDelete ? node.argument : assignedTarget(node);
+  return target ? targetNames(target) : [];
+}
+
+function assignedTarget(node) {
   switch (node.type) {
     case "AssignmentExpression":
     case "ForInStatement":
     case "ForOfStatement":
-      return targetNames(node.left);
+      return node.left;
     case "UpdateExpression":
-      return targetNames(node.argument);
-    case "UnaryExpression":
-      return node.operator === "delete" ? targetNames(node.argument) : [];
+      return node.argument;
     default:
-      return [];
+      return undefined;
   }
+}
+
+// The variables that get another value somewhere in a file, after the first one.
+export function reassignedNames(tree) {
+  const names = new Set();
+  walk(tree, (node) => {
+    for (const name of patternNames(assignedTarget(node))) names.add(name);
+  });
+  return names;
 }
 
 // `state` for state.user.name = 1 and delete state.user?.name.
@@ -163,18 +176,25 @@ function targetNames(target) {
   return patternNames(object);
 }
 
-// The variables of a function, and of the ones inside, whose objects it could change. It cannot if it only calculates
-// with them, as in `size > limits.max`, and following a long table that never changes would be slow.
-export function exposedNames(root) {
+function namesInside(root, childrenOf) {
   const names = new Set();
   const visit = (node) => {
     if (node.type === "Identifier") names.add(node.name);
-    const inside = CALCULATIONS.has(node.type) ? children(node).flatMap(withoutReading) : variableChildren(node);
-    inside.forEach(visit);
+    childrenOf(node).forEach(visit);
   };
   visit(root);
   return [...names];
 }
+
+// The variables that a function uses, with the ones of the functions inside.
+export const usedNames = (root) => namesInside(root, variableChildren);
+
+// The ones whose objects it could change. It cannot if it only calculates with them, as in `size > limits.max`, and
+// following a long table that never changes would be slow.
+export const exposedNames = (root) =>
+  namesInside(root, (node) =>
+    CALCULATIONS.has(node.type) ? children(node).flatMap(withoutReading) : variableChildren(node),
+  );
 
 const CALCULATIONS = new Set(["BinaryExpression", "TemplateLiteral", "UnaryExpression"]);
 

@@ -447,6 +447,24 @@ open('b')`,
             returns undefined (time)`,
 );
 
+shows(
+  "shows the variables from outside that others change",
+  `const jobs = []
+for (var i = 0; i < 2; i++) {
+  jobs.push((name) => {
+    'use trace'
+    return name + i
+  })
+}
+jobs[0]('job')`,
+  `
+    (anonymous) #1 app.mjs:3
+            name = 'job'
+            i = 2
+        5 |     return name + i
+            returns 'job2' (time)`,
+);
+
 test("says how long a slow line took", (t) => {
   const source = `async function wait() {
   'use trace'

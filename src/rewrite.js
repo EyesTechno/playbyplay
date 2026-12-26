@@ -14,6 +14,7 @@ import {
   NO_NAME,
   packageNames,
   privateNames,
+  reassignedNames,
 } from "./syntax.js";
 import { LINE_BREAK } from "./text.js";
 
@@ -45,7 +46,7 @@ export function rewrite(source, options) {
   const placeOf = (node) => `${file}:${findPlace(node.loc.start).line}`;
   const problems = findMistakes(tree, placeOf);
   const isForAll = readDirective(tree) !== undefined;
-  const packages = packageNames(tree);
+  const aroundFile = { packageNames: packageNames(tree), reassignedNames: reassignedNames(tree) };
 
   for (const { node, name, isInWith, ...around } of findFunctions(tree)) {
     const ownDirective = isShortArrow(node) ? undefined : readDirective(node.body);
@@ -61,7 +62,7 @@ export function rewrite(source, options) {
     if (directive.problem) problems.push(`${place}: cannot read the 'use trace' of ${name}: ${directive.problem}`);
     const frame = findFrameName(source);
     const rewriter = new FunctionRewriter(node, { editor, frame, enter, findPlace, addSite: addFileSite });
-    const { unreadable } = rewriter.run(name, { ...around, ...directive, packageNames: packages });
+    const { unreadable } = rewriter.run(name, { ...aroundFile, ...around, ...directive });
     for (const text of unreadable) problems.push(`${place}: cannot read ${text} in ${name}: it is not there`);
   }
   if (editor.edits.length === 0) return { code: undefined, problems };
