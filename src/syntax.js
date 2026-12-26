@@ -240,15 +240,35 @@ const isRequire = (node) =>
 export const privateNames = ({ body }) =>
   body.body.filter(({ key }) => key?.type === "PrivateIdentifier").map(({ key }) => key.name);
 
-// If it uses its own `this`. The ones in functions and classes inside are others.
-export function usesThis(root) {
-  let isFound = false;
+// The ones that hold a value. Reading a private getter would run it.
+export const privateFieldNames = ({ body }) =>
+  privateNames({ body: { body: body.body.filter(({ type }) => type === "PropertyDefinition") } });
+
+// The same as walk() for what has the `this` of a function. The ones in functions and classes inside are others.
+const walkSameThis = (root, visit) =>
   walkBody(root, (node) => {
-    isFound ||= node.type === "ThisExpression";
+    visit(node);
     const hasOwnThis = node.type === "ClassBody" || (isFunction(node) && node.type !== "ArrowFunctionExpression");
     return !hasOwnThis;
   });
+
+// If it uses its own `this`.
+export function usesThis(root) {
+  let isFound = false;
+  walkSameThis(root, ({ type }) => {
+    isFound ||= type === "ThisExpression";
+  });
   return isFound;
+}
+
+// `balance` if it has this.#balance.
+export function privateNamesOfThis(root) {
+  const names = new Set();
+  walkSameThis(root, ({ type, object, property }) => {
+    const isPrivate = type === "MemberExpression" && property.type === "PrivateIdentifier";
+    if (isPrivate && object.type === "ThisExpression") names.add(property.name);
+  });
+  return [...names];
 }
 
 // For functions without one.

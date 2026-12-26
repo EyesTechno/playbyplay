@@ -11,6 +11,7 @@ import {
   lexicalNames,
   paramNames,
   patternNames,
+  privateNamesOfThis,
   usedNames,
   usesThis,
   varNames,
@@ -130,15 +131,17 @@ export class FunctionRewriter {
     return areUnique && !names.some((name) => others.has(name));
   }
 
-  // `this`, the variables from outside that the function changes, and the ones that it uses and others change. The
-  // tracer reads them with care, because they may not be ready, as `this` before super().
-  outerNames({ outsideNames, reassignedNames }) {
+  // `this` and its private fields, the variables from outside that the function changes, and the ones that it uses and
+  // others change. The tracer reads them with care, because they may not be ready, as `this` before super().
+  outerNames({ outsideNames, reassignedNames, privateFieldNames }) {
     const { node } = this;
     const ownNames = allDeclaredNames(node);
     const changing = usedNames(node).filter((name) => reassignedNames.has(name));
     const names = new Set([...assignedNames(node), ...changing]);
     const outerNames = [...names].filter((name) => outsideNames.has(name) && !ownNames.has(name));
-    return usesThis(node) ? ["this", ...outerNames] : outerNames;
+    if (!usesThis(node)) return outerNames;
+    const fields = privateNamesOfThis(node).filter((name) => privateFieldNames.includes(name));
+    return ["this", ...fields.map((name) => `this.#${name}`), ...outerNames];
   }
 
   // The other variables from outside that the function uses and could change inside, as in `seen.add(id)`.
