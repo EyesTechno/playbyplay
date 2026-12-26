@@ -41,7 +41,7 @@ export class NodeReader {
   // Undefined for what has nothing to look into.
   kindOf(object) {
     const { describer } = this;
-    if (typeof object === "function" || describer.isProxy(object)) return undefined;
+    if (typeof object === "function" || describer.isProxy(object) || object === globalThis) return undefined;
     if (intrinsics.listSize(object) !== undefined) return "list";
     // Most objects have only this one.
     if (getPrototypeOf(object) === Object.prototype) return "object";
