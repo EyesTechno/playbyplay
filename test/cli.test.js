@@ -32,6 +32,14 @@ test("gives the options before the file to the trace", (t) => {
   assert.match(stderr, /more times/);
 });
 
+test("takes the value of an option after a space or an equals sign", (t) => {
+  const cwd = writeProgram(t, "const f = () => { 'use trace' }; f(); f(); f()");
+  for (const option of [["--calls", "2"], ["--calls=2"]]) {
+    assert.match(playbyplay([...option, "app.mjs"], { cwd }).stderr, /f ran 2 times/);
+  }
+  assert.match(playbyplay(["--calls=", "app.mjs"], { cwd }).stderr, /--calls needs a number/);
+});
+
 test("explains what is wrong", () => {
   assert.match(playbyplay([]).stderr, /which file\?/);
   assert.match(playbyplay(["--repeat", "app.js"]).stderr, /--repeat needs a number/);

@@ -54,14 +54,28 @@ function readVersion() {
 function readArguments(args) {
   const settings = {};
   const rest = [...args];
-  while (Object.hasOwn(OPTIONS, rest[0] ?? "")) {
-    const option = rest.shift();
+  while (Object.hasOwn(OPTIONS, optionName(rest[0]))) {
+    const option = optionName(rest[0]);
     const { variable, hasNumber } = OPTIONS[option];
-    const value = hasNumber ? rest.shift() : "1";
+    const value = hasNumber ? takeValue(rest) : takeFlag(rest);
     if (hasNumber && !isCount(value ?? "")) return { problem: `${option} needs a number from 1` };
     settings[variable] = value;
   }
   return { settings, rest };
+}
+
+const optionName = (argument = "") => argument.split("=")[0];
+
+// `--repeat 100` or `--repeat=100`, as in Node.js.
+function takeValue(rest) {
+  const argument = rest.shift();
+  const equals = argument.indexOf("=");
+  return equals === -1 ? rest.shift() : argument.slice(equals + 1);
+}
+
+function takeFlag(rest) {
+  rest.shift();
+  return "1";
 }
 
 function run(args, settings) {
