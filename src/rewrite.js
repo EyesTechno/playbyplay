@@ -1,14 +1,14 @@
 import { parse } from "acorn";
+import { readDirective } from "./directive.js";
 import { Editor } from "./editor.js";
 import { FunctionRewriter } from "./function-rewriter.js";
 import { ENTER, findFrameName } from "./names.js";
 import { makeSourceMap } from "./source-map.js";
-import { children, contains, declaredNames, functionName, isFunction } from "./syntax.js";
+import { children, contains, declaredNames, functionName, isFunction, privateNames } from "./syntax.js";
 import { LINE_BREAK } from "./text.js";
 
 export { ENTER };
 
-const DIRECTIVE = "use trace";
 const ANY_TYPE = ["module", "commonjs"];
 
 // Adds calls to the tracer to the functions that start with 'use trace'. See core.js for the result.
@@ -33,14 +33,19 @@ export function rewrite(source, options) {
   const addFileSite = (site) => addSite({ file, text: lines[site.line - 1] ?? "", ...site });
   const problems = [];
 
-  for (const { node, name, outsideNames, isInWith } of findFunctions(tree)) {
-    if (!all && !hasDirective(node)) continue;
+  for (const { node, name, isInWith, ...around } of findFunctions(tree)) {
+    const directive = readDirective(node) ?? (all ? { watches: [] } : undefined);
+    if (!directive) continue;
+    const place = `${file}:${findPlace(node.loc.start).line}`;
     if (isInWith || contains(node.body, "WithStatement")) {
-      problems.push(`${file}:${findPlace(node.loc.start).line}: cannot trace ${name}, because it uses "with"`);
+      problems.push(`${place}: cannot trace ${name}, because it uses "with"`);
       continue;
     }
+    if (directive.problem) problems.push(`${place}: cannot watch that in ${name}: ${directive.problem}`);
     const frame = findFrameName(source);
-    new FunctionRewriter(node, { editor, frame, enter, findPlace, addSite: addFileSite }).run(name, outsideNames);
+    const rewriter = new FunctionRewriter(node, { editor, frame, enter, findPlace, addSite: addFileSite });
+    const { unreadable } = rewriter.run(name, { ...around, watches: directive.watches });
+    for (const text of unreadable) problems.push(`${place}: cannot watch ${text} in ${name}: it is never there`);
   }
   if (editor.edits.length === 0) return { code: undefined, problems };
   if (start) editor.insert(startOfCode(tree), start);
@@ -71,12 +76,15 @@ function parseAny(source, sourceTypes, tokens) {
   throw problems[0];
 }
 
-const hasDirective = (node) => node.body.body.some(({ directive }) => directive === DIRECTIVE);
+const OUTSIDE = { outsideNames: new Set(), privateNames: [], className: undefined, isInWith: false };
 
 // All the functions with a block, with what they need to know about the code around them.
-function* findFunctions(node, parent, around = { outsideNames: new Set(), className: undefined, isInWith: false }) {
+function* findFunctions(node, parent, around = OUTSIDE) {
   const inside = { ...around };
-  if (node.type === "ClassDeclaration" || node.type === "ClassExpression") inside.className = node.id?.name ?? "class";
+  if (node.type === "ClassDeclaration" || node.type === "ClassExpression") {
+    inside.className = node.id?.name ?? "class";
+    inside.privateNames = [...around.privateNames, ...privateNames(node)];
+  }
   if (node.type === "WithStatement") inside.isInWith = true;
   if (isFunction(node) && node.body.type === "BlockStatement") {
     yield { node, name: functionName(node, parent, around.className), ...around };

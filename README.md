@@ -54,6 +54,17 @@ It works with ES modules, CommonJS, and TypeScript that Node.js runs itself. In 
 
 Without playbyplay, `'use trace'` does nothing. If you forget one in your code, nothing changes.
 
+### Watch an expression
+
+Write what you want to see after a colon, separated by commas. It appears each time that it changes, also if it is deep inside an object, private, or from outside the function:
+
+```js
+function pay(order) {
+  'use trace: order.user.address?.city, order.lines.length'
+```
+
+It can have variables, properties and operators, but no calls. If it reads a getter or a proxy, that runs. If it fails, you see why: `order.user.name = [TypeError: Cannot read properties of undefined (reading 'name')]`.
+
 ### In Vitest and Vite
 
 Add the plugin to `vitest.config.ts` or `vite.config.ts`, and run Vitest or `vite` as always:
@@ -125,7 +136,7 @@ It writes `<hidden>` for variables, properties and results of functions with nam
 
 ## Does it change what my program does?
 
-It adds calls to your code while Node.js loads it, and never writes to your files. Files without `'use trace'` stay as they are. To show a value it does not run getters, `toString` or proxies.
+It adds calls to your code while Node.js loads it, and never writes to your files. Files without `'use trace'` stay as they are. To show a value it does not run getters, `toString` or proxies, unless you watch them.
 
 We compare programs with and without a trace, and they have to do the same:
 
@@ -154,15 +165,15 @@ We compare programs with and without a trace, and they have to do the same:
 - In Vitest, a loop that never ends only shows that it is still running, and not the lines before it.
 - In a browser, it only recognizes proxies made after the first file with a trace loads. Showing an older one runs its code.
 - It does not trace arrow functions without braces, functions with the old `with`, or code from `eval`.
-- It does not see a change after the first 200 values inside a variable, below 10 levels, or in the `#private` fields of an object.
-- Proxies are only shown as `[Proxy]`.
+- It does not see a change after the first 200 values inside a variable, below 10 levels, or in the `#private` fields of an object. You can watch those.
+- Proxies are only shown as `[Proxy]`. You can watch their properties.
 - If a function has another one inside with the same name as a variable, its errors are not shown.
 
 ## Others
 
 - **A debugger** shows everything, and you can stop and look around. It is better if you do not know where the problem is. playbyplay gives you the whole story of one function as text, which you can scroll, search and compare, also in a server or in CI.
 - **`console.log`** works everywhere and shows only what you choose. playbyplay saves you from writing ten of them and deleting them later.
-- **[PySnooper](https://github.com/cool-RR/PySnooper)** is for Python, and the idea comes from there. It can also watch expressions and follow the functions inside, which playbyplay does not.
+- **[PySnooper](https://github.com/cool-RR/PySnooper)** is for Python, and the idea comes from there. It can also follow the functions inside, which playbyplay does not.
 
 ## Contributing
 
