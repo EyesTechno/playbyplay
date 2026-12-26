@@ -50,6 +50,9 @@ const PATTERN_FLAGS = [
 ];
 
 export function patternText(pattern) {
-  const flags = PATTERN_FLAGS.filter(({ isSet }) => isSet(pattern)).map(({ flag }) => flag);
-  return `/${patternSource(pattern)}/${flags.join("")}`;
+  let flags = "";
+  for (const { flag, isSet } of PATTERN_FLAGS) {
+    if (isSet(pattern)) flags += flag;
+  }
+  return `/${patternSource(pattern)}/${flags}`;
 }

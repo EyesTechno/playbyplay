@@ -10,5 +10,9 @@ export const escapeUnsafe = (text) =>
 
 export const cut = (text, length) => (text.length > length ? `${text.slice(0, length)}...` : text);
 
+// The same as cut(escapeUnsafe(text), length), without reading all of a text that can be very long. One character more
+// is enough to know that something is missing, because the escaped text is never shorter.
+export const cutSafely = (text, length) => cut(escapeUnsafe(text.slice(0, length + 1)), length);
+
 // 1234567 is 1,234,567.
 export const formatNumber = (number) => String(number).replace(/\B(?=(\d{3})+$)/g, ",");

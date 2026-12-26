@@ -76,3 +76,12 @@ test("hides values with names of secrets", () => {
   assert.equal(describer.describeNamed("secret", undefined), "undefined");
   assert.equal(new Describer({ showSecrets: true }).describe({ password: "p" }), "{ password: 'p' }");
 });
+
+test("cuts long patterns and names where their escaped text is too long", () => {
+  const pattern = (count) => describe(new RegExp("\t".repeat(count)));
+  assert.equal(pattern(39), `/${"\\t".repeat(39)}/`);
+  assert.equal(pattern(40), `/${"\\t".repeat(39)}\\...`);
+  const named = (length) => describe(Object.defineProperty(() => {}, "name", { value: "n".repeat(length) }));
+  assert.equal(named(80), `[Function ${"n".repeat(80)}]`);
+  assert.equal(named(81), `[Function ${"n".repeat(80)}...]`);
+});
