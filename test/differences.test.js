@@ -50,6 +50,11 @@ test("does not say that something is new or gone if it does not know", () => {
   assert.deepEqual(changesOf(value, ({ list }) => list.splice(3000, 1)), ["value.list.length"]);
 });
 
+test("does not go through all the holes of a list", () => {
+  const list = new Array(2 ** 32 - 1);
+  assert.deepEqual(changesOf(list, () => Object.assign(list, { 3: 1 })), ["value[3]"]);
+});
+
 test("does not run code of the program, and ends with circular values", () => {
   const fail = () => assert.fail("it ran");
   const value = {

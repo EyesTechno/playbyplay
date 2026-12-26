@@ -41,7 +41,6 @@ class Copier {
   // `parents` is { object, parents } of the object around the value.
   node(value, { key, parents } = {}) {
     const { describer } = this;
-    this.valuesLeft--;
     if (value === null || value === undefined) return { value };
     const name = typeof key === "string" ? key : "";
     if (describer.isSecret(name)) return { text: describer.describe(value), isSecret: true };
@@ -97,6 +96,7 @@ class Copier {
   }
 
   property(property, place) {
+    this.valuesLeft--;
     if (!property) return { text: "<empty>" };
     if (property.get || property.set) return { text: this.describer.property(property, []) };
     return this.node(property.value, place);
@@ -108,6 +108,7 @@ class Copier {
     const entries = new Map();
     for (let index = 0; index < size && this.valuesLeft > 0; index++) {
       const [key, value] = intrinsics.nextOfMap(iterator).value;
+      this.valuesLeft--;
       entries.set(this.describer.describe(key), this.node(value, { key, parents }));
     }
     return { size, entries };
