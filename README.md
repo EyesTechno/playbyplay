@@ -167,7 +167,7 @@ We compare programs with and without a trace, and they have to do the same:
 
 [verify](verify) has the numbers and how to repeat it. These things are different:
 
-- **Speed.** On our computer, a line that runs without being shown costs around 0.3 microseconds, each line of the trace around 20, and starting the program 45 ms more. For Vitest, starting with the plugin took as long as without it. That is little for normal code, but a loop that only adds numbers was 350 times slower. A line takes up to 0.1 milliseconds for each variable with hundreds of values inside, and more if an object has many thousands of properties.
+- **Speed.** On our computer, a line that runs without being shown costs around 0.2 microseconds, each line of the trace around 20, and starting the program 45 ms more. For Vitest, starting with the plugin took as long as without it. That is little for normal code, but a loop that only adds numbers was 150 times slower. A line takes up to 0.1 milliseconds for each variable with hundreds of values inside, and more if an object has many thousands of properties.
 - **Functions of JavaScript.** The trace uses some of them too, so a test that replaces `String.prototype.replace` to count its calls counts more. `Object.keys`, `Array.isArray` and the console are safe.
 - **Depth.** A function with a trace needs more space for each call, so a very deep recursion fails earlier, at around 60% of the depth.
 - **Text.** `String(traced)` returns the code with the calls. Tools that send a function to another place as text, such as `page.evaluate` of Playwright, fail with a traced function.
