@@ -102,6 +102,7 @@ The options are the environment variables below, such as `PLAYBYPLAY_REPEAT=100 
 ## What it shows
 
 - Each line before it runs, and then each variable that is new or changed, with the old value.
+- The place that changed inside a long value, such as `state.cart.lines[12].amount = 3 (was 2)`. It looks at the first 2,000 values inside each variable.
 - What the function returns or throws, and how long it took. The time includes the work of the trace.
 - `this`, and the variables from outside the function that it changes.
 - `took 52 ms` after a line that needed 10 ms or more.
@@ -153,7 +154,7 @@ We compare programs with and without a trace, and they have to do the same:
 - In Vitest, a loop that never ends only shows that it is still running, and not the lines before it.
 - In a browser, it only recognizes proxies made after the first file with a trace loads. Showing an older one runs its code.
 - It does not trace arrow functions without braces, functions with the old `with`, or code from `eval`.
-- It compares what it shows. A change in item 50 of a list, or deep inside an object, does not appear.
+- It does not see a change after the first 2,000 values inside a variable, or in the `#private` fields of an object.
 - Proxies are only shown as `[Proxy]`.
 - If a function has another one inside with the same name as a variable, its errors are not shown.
 

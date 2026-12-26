@@ -124,6 +124,15 @@ export class Describer {
     return undefined;
   }
 
+  isSpecial(object) {
+    this.valuesLeft = MAX_VALUES;
+    try {
+      return this.special(object, []) !== undefined;
+    } catch {
+      return false;
+    }
+  }
+
   map(map, name, parents) {
     const size = intrinsics.mapSize(map);
     const entries = intrinsics.mapEntries(map);
@@ -207,7 +216,7 @@ export class Describer {
   }
 }
 
-function describeString(text) {
+export function describeString(text) {
   const start = escapeUnsafe(text.slice(0, MAX_STRING).replaceAll("\\", "\\\\"));
   const hidden = text.length - MAX_STRING;
   const more = hidden > 0 ? `... ${formatNumber(hidden)} more characters` : "";

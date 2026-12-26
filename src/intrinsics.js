@@ -9,7 +9,15 @@ const callable = (method) => (object) => apply(method, object, []);
 const getter = (prototype, name) => callable(getOwnPropertyDescriptor(prototype, name).get);
 
 export const typedArrayPrototype = getPrototypeOf(Uint8Array.prototype);
+// Undefined for other objects.
+const typedArrayName = getter(typedArrayPrototype, Symbol.toStringTag);
 export const typedArrayLength = getter(typedArrayPrototype, "length");
+// How many items a list has, or undefined for other objects.
+export function listSize(object) {
+  if (isArray(object)) return object.length;
+  return typedArrayName(object) ? typedArrayLength(object) : undefined;
+}
+
 export const arrayBufferSize = getter(ArrayBuffer.prototype, "byteLength");
 
 export const mapSize = getter(Map.prototype, "size");

@@ -6,7 +6,7 @@ Thanks for helping. You need Node.js 22.15 or later. Run `npm ci` and `npm test`
 
 1. `src/register.js` asks Node.js to give it each file before it runs.
 2. `src/rewrite.js` finds the functions with `'use trace'`, and `src/function-rewriter.js` adds calls to them. Its first comment has an example.
-3. `src/call.js` gets those calls while the program runs, and `src/variables.js` finds what changed.
+3. `src/call.js` gets those calls while the program runs, and `src/variables.js` finds what changed. For the inside of objects it compares copies, with `src/snapshot.js` and `src/differences.js`.
 4. `src/format.js` turns that into text, and `src/output.js` writes it.
 
 With Vite, `src/vite.js` takes the place of 1. It gets the code after the other plugins, and `src/original-place.js` finds the lines that the person wrote. The code runs in another process or in a browser, so each file takes the description of its functions with it, and `src/vite-runtime.js` reads it there.
