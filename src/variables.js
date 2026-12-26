@@ -2,6 +2,7 @@ import { findDifferences } from "./differences.js";
 import { is } from "./intrinsics.js";
 import { HIDDEN } from "./secrets.js";
 import { takeSnapshot } from "./snapshot.js";
+import { isUnchanged } from "./unchanged.js";
 
 // Longer old values are not repeated.
 const MAX_OLD_VALUE = 40;
@@ -71,6 +72,7 @@ export class Variables {
     // A `var` exists from the start, but its line did not run yet.
     if (!old && isHoisted && value === undefined) return;
     if (old && !old.isObject && is(old.value, value)) return;
+    if (old?.root && this.isSameObject(old, value)) return;
 
     const { copy, objects } = this.copy(name, value);
     const differences = old?.root && copy.root ? findDifferences(old.root, copy.root, name) : [];
@@ -84,14 +86,18 @@ export class Variables {
     else yield this.wholeChange(name, value, old);
   }
 
+  isSameObject({ root, isWhole, text }, value) {
+    return isUnchanged(root, value, this.describer) && (isWhole || this.describer.describe(value) === text);
+  }
+
   // What it remembers of a value. It does not keep objects, so that the program can still free their memory.
   copy(name, value) {
     // The text of a secret is only to see if it changed.
     const text = this.describer.describe(value);
     if (!isObject(value)) return { copy: { text, isObject: false, value } };
     if (this.describer.isSecret(name)) return { copy: { text, isObject: true } };
-    const { root, objects } = takeSnapshot(value, this.describer);
-    return { copy: { text, isObject: true, root }, objects };
+    const { root, objects, isWhole } = takeSnapshot(value, this.describer);
+    return { copy: { text, isObject: true, root, isWhole }, objects };
   }
 
   wholeChange(name, value, old) {

@@ -4,8 +4,9 @@ import { cut, escapeUnsafe, formatNumber } from "./text.js";
 
 const { getOwnPropertyDescriptor, getPrototypeOf } = Reflect;
 
-const MAX_DEPTH = 3;
-const MAX_ITEMS = 10;
+// How many objects around another it goes into, and how many values of each one it shows.
+export const MAX_DEPTH = 3;
+export const MAX_ITEMS = 10;
 const MAX_VALUES = 60;
 const MAX_STRING = 80;
 const MAX_NAME = 80;
@@ -31,6 +32,8 @@ export const isSpecial = (prototype) => SPECIAL.has(prototype);
 export class Describer {
   // A value can have others inside, and this is how many of them it can still show.
   valuesLeft;
+  // Whether the last value had objects inside.
+  hasObjectsInside;
 
   // `isProxy` says if an object is a proxy, which JavaScript itself cannot know. Without it, proxies run their code.
   constructor({ isProxy = () => false, showSecrets = false } = {}) {
@@ -40,6 +43,7 @@ export class Describer {
 
   describe(value) {
     this.valuesLeft = MAX_VALUES;
+    this.hasObjectsInside = false;
     try {
       return cut(this.value(value, []), MAX_LENGTH);
     } catch {
@@ -75,6 +79,7 @@ export class Describer {
   }
 
   object(object, parents) {
+    if (parents.length > 0) this.hasObjectsInside = true;
     if (this.isProxy(object)) return "[Proxy]";
     if (parents.includes(object)) return "[Circular]";
     if (intrinsics.isArray(object)) return this.array(object, parents);
