@@ -9,6 +9,8 @@ export const MAX_DEPTH = 3;
 export const MAX_ITEMS = 10;
 const MAX_VALUES = 60;
 const MAX_STRING = 80;
+// How much of a longer text is its end, which is where a program often adds more.
+const MAX_STRING_END = 30;
 const MAX_NAME = 80;
 const MAX_LENGTH = 160;
 
@@ -281,11 +283,17 @@ export class Describer {
 }
 
 export function describeString(text) {
-  const start = escapeUnsafe(text.slice(0, MAX_STRING).replaceAll("\\", "\\\\"));
   const hidden = text.length - MAX_STRING;
-  const more = hidden > 0 ? `... ${formatNumber(hidden)} more characters` : "";
-  if (start.includes("'") && !start.includes('"')) return `"${start}"${more}`;
-  return `'${start.replaceAll("'", "\\'")}'${more}`;
+  if (hidden <= 0) return quote(text);
+  const start = quote(text.slice(0, MAX_STRING - MAX_STRING_END));
+  const end = quote(text.slice(-MAX_STRING_END));
+  return `${start}... ${formatNumber(hidden)} more characters ...${end}`;
+}
+
+function quote(text) {
+  const escaped = escapeUnsafe(text.replaceAll("\\", "\\\\"));
+  if (escaped.includes("'") && !escaped.includes('"')) return `"${escaped}"`;
+  return `'${escaped.replaceAll("'", "\\'")}'`;
 }
 
 function describeFunction(value) {

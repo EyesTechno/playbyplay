@@ -488,6 +488,27 @@ isNumber('45')`,
             returns false (time)`,
 );
 
+shows(
+  "shows the end of a long text, and that its middle changed",
+  `function page(name) {
+  'use trace'
+  let html = '<p>'.padEnd(100, '-')
+  html += name
+  html = html.replace(/-(?=-{40}u)/, '=')
+}
+page()`,
+  `
+    page #1 app.mjs:1
+            name = undefined
+        3 |   let html = '<p>'.padEnd(100, '-')
+            html = '<p>${"-".repeat(47)}'... 20 more characters ...'${"-".repeat(30)}'
+        4 |   html += name
+            html = '<p>${"-".repeat(47)}'... 29 more characters ...'${"-".repeat(21)}undefined' (changed)
+        5 |   html = html.replace(/-(?=-{40}u)/, '=')
+            html = '<p>${"-".repeat(47)}'... 29 more characters ...'${"-".repeat(21)}undefined' (changed)
+            returns undefined (time)`,
+);
+
 test("says how long a slow line took", (t) => {
   const source = `async function wait() {
   'use trace'
