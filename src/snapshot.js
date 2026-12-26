@@ -3,8 +3,9 @@ import * as intrinsics from "./intrinsics.js";
 
 const { getOwnPropertyDescriptor, getPrototypeOf } = Reflect;
 
-// How many values it copies from inside of one, with the ones near the top first.
-const MAX_VALUES = 500;
+// How many values it copies from inside of one, with the ones near the top first. This happens before each line that
+// is shown, so with more of them a program with a long trace gets much slower.
+const MAX_VALUES = 200;
 // How many objects inside another it goes into. The place of a change has all of them in its name.
 const MAX_DEPTH = 10;
 
@@ -51,7 +52,7 @@ class Copier {
 
     const kind = this.kindOf(value);
     if (!kind) return { text: describer.describe(value) };
-    const className = describer.rawClassName(value);
+    const className = this.classNameOf(value);
     if (name.startsWith("_") && !DATA.has(className)) return { text: `${describer.className(value)} {...}` };
     const node = { kind, className };
     this.objects.set(node, value);
@@ -70,6 +71,14 @@ class Copier {
     const prototypes = describer.prototypes(object);
     if (prototypes.includes(Map.prototype)) return "map";
     return prototypes.some(isSpecial) ? undefined : "object";
+  }
+
+  // Most objects are of these two, and asking them for their name is slow.
+  classNameOf(object) {
+    const prototype = getPrototypeOf(object);
+    if (prototype === Object.prototype) return "Object";
+    if (prototype === Array.prototype) return "Array";
+    return this.describer.rawClassName(object);
   }
 
   copyInside() {

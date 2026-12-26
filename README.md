@@ -102,7 +102,7 @@ The options are the environment variables below, such as `PLAYBYPLAY_REPEAT=100 
 ## What it shows
 
 - Each line before it runs, and then each variable that is new or changed, with the old value.
-- The place that changed inside a long value, such as `state.cart.lines[12].amount = 3 (was 2)`. It looks at the first 500 values inside each variable, up to 10 levels down.
+- The place that changed inside a long value, such as `state.cart.lines[12].amount = 3 (was 2)`. It looks at the first 200 values inside each variable, up to 10 levels down.
 - What the function returns or throws, and how long it took. The time includes the work of the trace.
 - `this`, and the variables from outside the function that it changes.
 - `took 52 ms` after a line that needed 10 ms or more.
@@ -138,7 +138,7 @@ We compare programs with and without a trace, and they have to do the same:
 
 [verify](verify) has the numbers and how to repeat it. These things are different:
 
-- **Speed.** On our computer, a line that runs without being shown costs around 0.3 microseconds, each line of the trace around 20, and starting the program 45 ms more. For Vitest, starting with the plugin took as long as without it. That is little for normal code, but a loop that only adds numbers was 350 times slower. A line takes up to 0.3 milliseconds for each variable with hundreds of values inside, and more if an object has many thousands of properties.
+- **Speed.** On our computer, a line that runs without being shown costs around 0.3 microseconds, each line of the trace around 20, and starting the program 45 ms more. For Vitest, starting with the plugin took as long as without it. That is little for normal code, but a loop that only adds numbers was 350 times slower. A line takes up to 0.1 milliseconds for each variable with hundreds of values inside, and more if an object has many thousands of properties.
 - **Functions of JavaScript.** The trace uses some of them too, so a test that replaces `String.prototype.replace` to count its calls counts more. `Object.keys`, `Array.isArray` and the console are safe.
 - **Depth.** A function with a trace needs more space for each call, so a very deep recursion fails earlier, at around 60% of the depth.
 - **Text.** `String(traced)` returns the code with the calls. Tools that send a function to another place as text, such as `page.evaluate` of Playwright, fail with a traced function.
@@ -154,7 +154,7 @@ We compare programs with and without a trace, and they have to do the same:
 - In Vitest, a loop that never ends only shows that it is still running, and not the lines before it.
 - In a browser, it only recognizes proxies made after the first file with a trace loads. Showing an older one runs its code.
 - It does not trace arrow functions without braces, functions with the old `with`, or code from `eval`.
-- It does not see a change after the first 500 values inside a variable, below 10 levels, or in the `#private` fields of an object.
+- It does not see a change after the first 200 values inside a variable, below 10 levels, or in the `#private` fields of an object.
 - Proxies are only shown as `[Proxy]`.
 - If a function has another one inside with the same name as a variable, its errors are not shown.
 

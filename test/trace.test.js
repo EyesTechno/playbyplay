@@ -345,11 +345,11 @@ process.stdout.write(calls.join())`;
 
 shows(
   "shows where a long or deep value changed",
-  `const board = Array.from({ length: 20 }, () => Array(20).fill(0))
+  `const board = Array.from({ length: 5 }, () => Array(20).fill(0))
 const state = { user: { cart: { lines: [{ sku: 'a', product: { price: 10, amount: 1 } }] } }, seen: new Map([['b', []]]) }
 function change() {
   'use trace'
-  board[18][15]++
+  board[3][15]++
   state.user.cart.lines[0].product.amount = 2
   state.seen.get('b').push({ 'a b': 1 })
   delete state.user.cart.lines[0].sku
@@ -360,8 +360,8 @@ change()`,
     change #1 app.mjs:3
             board = [${`[${"0, ".repeat(10)}... 10 more], `.repeat(5).slice(0, 159)}...
             state = { user: { cart: { lines: [...] } }, seen: Map(1) { 'b' => [] } }
-        5 |   board[18][15]++
-            board[18][15] = 1 (was 0)
+        5 |   board[3][15]++
+            board[3][15] = 1 (was 0)
         6 |   state.user.cart.lines[0].product.amount = 2
             state.user.cart.lines[0].product.amount = 2 (was 1)
         7 |   state.seen.get('b').push({ 'a b': 1 })
