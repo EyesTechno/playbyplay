@@ -107,8 +107,8 @@ export class Call {
 
   show(siteId, values) {
     this.update(siteId, values);
-    const { isShown, line, lines, isCut } = this.tools.sites[siteId];
-    if (isShown) this.send("line", { line, text: lines[line - 1], isCut });
+    const { isShown, line, text, isCut } = this.tools.sites[siteId];
+    if (isShown) this.send("line", { line, text, isCut });
   }
 
   // Sends what happened since the last event.

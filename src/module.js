@@ -1,8 +1,8 @@
 import { stripTypeScriptTypes } from "node:module";
-import { isAbsolute, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isMainThread, threadId } from "node:worker_threads";
 import { rewrite } from "./core.js";
+import { shortPath } from "./short-path.js";
 
 const TYPESCRIPT = "-typescript";
 const BYTE_ORDER_MARK = /^\ufeff/;
@@ -49,9 +49,3 @@ function removeTypes(source) {
 
 // Without a format, Node.js looks at the syntax to choose one.
 const isCode = (format) => !format || /^(module|commonjs)(-typescript)?$/.test(format);
-
-// From the current folder, if the file is inside.
-function shortPath(path) {
-  const short = relative(process.cwd(), path);
-  return short.startsWith("..") || isAbsolute(short) ? path : short;
-}

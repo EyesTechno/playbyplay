@@ -1,9 +1,17 @@
+import { join } from "node:path";
+
 //   folders    the code to trace
 //   hasBuild   if that code is made from other files
+//   manager    what installs it, if it is not npm
 //   args       what starts the tests
+//   settings   for the trace, as environment variables
 //   summary    finds the results in what they write
 const NODE_TEST = /^. (tests|pass|fail) \d+$/gm;
 const MOCHA = /\d+ (passing|failing|pending)/g;
+const VITEST = /^ +(Tests|Test Files|Snapshots|Errors) .*$/gm;
+const VITEST_CONFIG = join(import.meta.dirname, "vitest-config.js");
+
+const vitest = (...args) => ["node_modules/vitest/vitest.mjs", "run", "--config", VITEST_CONFIG, ...args];
 
 export const PACKAGES = [
   {
@@ -72,5 +80,51 @@ export const PACKAGES = [
     folders: ["lib/", "index.js"],
     args: ["node_modules/mocha/bin/_mocha", "--reporter", "dot"],
     summary: MOCHA,
+  },
+  {
+    name: "fuse",
+    repository: "krisk/Fuse",
+    tag: "v7.5.0",
+    folders: ["src/"],
+    args: vitest(),
+    summary: VITEST,
+  },
+  {
+    name: "immer",
+    repository: "immerjs/immer",
+    tag: "v11.2.26",
+    manager: "yarn",
+    folders: ["src/"],
+    args: vitest(),
+    summary: VITEST,
+  },
+  {
+    name: "ufo",
+    repository: "unjs/ufo",
+    tag: "v1.6.4",
+    manager: "pnpm",
+    folders: ["src/"],
+    args: vitest(),
+    summary: VITEST,
+  },
+  {
+    name: "vue",
+    repository: "vuejs/core",
+    tag: "v3.5.48",
+    manager: "pnpm",
+    folders: ["packages/"],
+    // Some of its tests wait only 5 ms for something else to end, which the whole trace is too slow for.
+    settings: { PLAYBYPLAY_CALLS: "1", PLAYBYPLAY_REPEAT: "1" },
+    args: vitest("--project", "unit", "--project", "unit-gc", "--project", "unit-jsdom"),
+    summary: VITEST,
+  },
+  {
+    name: "zustand",
+    repository: "pmndrs/zustand",
+    tag: "v5.1.1",
+    manager: "pnpm",
+    folders: ["src/"],
+    args: vitest(),
+    summary: VITEST,
   },
 ];

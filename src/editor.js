@@ -28,14 +28,27 @@ export class Editor {
   }
 
   apply() {
-    const parts = [];
+    return this.pieces()
+      .map(({ text }) => text)
+      .join("");
+  }
+
+  // The new text in order. Each piece has the place in the source that it comes from, with a length of 0 if it is new.
+  pieces() {
+    const pieces = [];
     let position = 0;
+    const keepUntil = (end) => {
+      if (end <= position) return;
+      pieces.push({ text: this.source.slice(position, end), start: position, length: end - position });
+      position = end;
+    };
     for (const { at, length, text } of this.edits.toSorted((one, other) => one.at - other.at)) {
-      parts.push(this.source.slice(position, at), text);
+      keepUntil(at);
+      pieces.push({ text, start: at, length });
       // Another change can be at the start of what this one replaces.
       position = Math.max(position, at + length);
     }
-    parts.push(this.source.slice(position));
-    return parts.join("");
+    keepUntil(this.source.length);
+    return pieces;
   }
 }

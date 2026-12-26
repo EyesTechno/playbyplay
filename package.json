@@ -8,6 +8,8 @@
     "debugging",
     "console.log",
     "pysnooper",
+    "vite-plugin",
+    "vitest",
     "typescript"
   ],
   "license": "MIT",
@@ -16,7 +18,13 @@
     "type": "git",
     "url": "git+https://github.com/EyesTechno/playbyplay.git"
   },
-  "exports": "./src/register.js",
+  "exports": {
+    ".": "./src/register.js",
+    "./vite": {
+      "types": "./src/vite.d.ts",
+      "default": "./src/vite.js"
+    }
+  },
   "bin": {
     "playbyplay": "bin/playbyplay.js"
   },
@@ -32,5 +40,17 @@
   },
   "dependencies": {
     "acorn": "^8.16.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "vite": ">=5"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
   }
 }

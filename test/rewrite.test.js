@@ -36,6 +36,22 @@ test("uses names that the program does not have", () => {
   assert.match(code, /;const \$_=__playbyplay__\(/);
 });
 
+test("shows the lines of the original, and none for code that is not there", () => {
+  const sites = [];
+  change("function f() {\n'use trace'\n_added();\nreturn 1\n}", {
+    original: "function f(): number {\n\n  // One.\n  'use trace'; return 1 }",
+    findPlace: ({ line }) => (line === 3 ? { line: 4, isExact: false } : { line: line === 4 ? 4 : 1, isExact: true }),
+    addSite: (site) => sites.push(site) - 1,
+  });
+  const shown = sites.filter(({ isShown }) => isShown).map(({ line, text }) => ({ line, text }));
+  assert.deepEqual(shown, [{ line: 4, text: "  'use trace'; return 1 }" }]);
+});
+
+test("adds code after the directives of the file", () => {
+  const { code } = change("#!/usr/bin/env node\n'use client'\nlet a = () => { 'use trace' }", { start: ";start();" });
+  assert.ok(code.startsWith("#!/usr/bin/env node\n'use client'\n;start();let a = "));
+});
+
 test("says that it cannot trace a function with `with`", () => {
   const source = "function f(object) {\n  'use trace'\n  with (object) name\n}";
   assert.deepEqual(change(source, { sourceTypes: ["commonjs"] }), {

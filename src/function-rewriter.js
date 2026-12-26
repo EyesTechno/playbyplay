@@ -1,4 +1,3 @@
-import { ENTER } from "./names.js";
 import { createScope, describeScope, readScope, withDeclaration, withNames, withoutNames } from "./scope.js";
 import {
   allDeclaredNames,
@@ -44,10 +43,12 @@ export class FunctionRewriter {
   // What to add where the function ends, if there is no `finally` for it.
   leave;
 
-  constructor(node, { editor, frame, addSite }) {
+  constructor(node, { editor, frame, enter, findPlace, addSite }) {
     this.node = node;
     this.editor = editor;
     this.frame = frame;
+    this.enter = enter;
+    this.findPlace = findPlace;
     this.addSite = addSite;
   }
 
@@ -63,12 +64,12 @@ export class FunctionRewriter {
 
     const outerNames = this.outerNames(outsideNames);
     const readers = outerNames.map((outerName) => `()=>${outerName}`);
-    const site = this.site(node.loc.start.line, scope, { name, outerNames });
-    editor.insert(start, `;const ${frame}=${ENTER}(${site},${readScope(scope)},[${readers}]);`);
+    const site = this.site(node.loc.start, scope, { name, outerNames });
+    editor.insert(start, `;const ${frame}=${this.enter}(${site},${readScope(scope)},[${readers}]);`);
     if (canCatch) editor.insert(start, "try{");
 
     const lastScope = this.statements(statements, scope);
-    editor.insert(end, `;${this.call("end", node.loc.end.line, lastScope)};`);
+    editor.insert(end, `;${this.call("end", node.loc.end, lastScope)};`);
     editor.insert(end, this.leave);
     if (!canCatch) return;
     const error = `${frame}e`;
@@ -93,23 +94,25 @@ export class FunctionRewriter {
     return usesThis(this.node) ? ["this", ...changed] : changed;
   }
 
-  site(line, scope, more) {
+  site(position, scope, more) {
+    const { line } = this.findPlace(position);
     this.lastSite = this.addSite({ line, variables: describeScope(scope), ...more });
     return this.lastSite;
   }
 
-  call(method, line, scope, more) {
-    return `${this.frame}.${method}(${this.site(line, scope, more)},${readScope(scope)})`;
+  call(method, position, scope, more) {
+    return `${this.frame}.${method}(${this.site(position, scope, more)},${readScope(scope)})`;
   }
 
   // The call for the line where a node starts. A loop shows its line in each round, and others only once if there are
-  // several in the same line.
+  // several in the same line. Code that other tools added has no line to show.
   lineCall(node, scope, { method = "line", isLoop = false, ...more } = {}) {
     const { start, end } = node.loc;
-    const isShown = isLoop || start.line !== this.lastLine;
-    const isCut = WITHOUT_BLOCK.has(node.type) && end.line > start.line;
-    this.lastLine = start.line;
-    return this.call(method, start.line, scope, { isShown, isCut, ...more });
+    const { line, isExact } = this.findPlace(start);
+    const isShown = isExact && (isLoop || line !== this.lastLine);
+    const isCut = WITHOUT_BLOCK.has(node.type) && this.findPlace(end).line > line;
+    if (isExact) this.lastLine = line;
+    return this.call(method, start, scope, { isShown, isCut, ...more });
   }
 
   insertBefore(node, text) {
@@ -131,7 +134,7 @@ export class FunctionRewriter {
     const last = node.body.at(-1);
     if (!node.body.some(isLexical) || JUMPS.has(last.type)) return;
     // The variables of the block end with it, so this is the last time to see them.
-    this.editor.insert(last.end, `;${this.call("look", last.loc.end.line, scope)};`);
+    this.editor.insert(last.end, `;${this.call("look", last.loc.end, scope)};`);
   }
 
   // The content of an `if` or a loop, which can be a statement without a block. `start` is code to run first.
@@ -168,7 +171,7 @@ export class FunctionRewriter {
   ReturnStatement(node, scope) {
     const { editor, frame } = this;
     if (!node.argument) {
-      this.insertBefore(node, `${this.call("end", node.loc.start.line, scope)};${this.leave}`);
+      this.insertBefore(node, `${this.call("end", node.loc.start, scope)};${this.leave}`);
       return;
     }
     if (node.argument.type === "SequenceExpression") {
@@ -177,7 +180,7 @@ export class FunctionRewriter {
     } else {
       editor.replace(node.start, "return".length, `${frame}.r =`);
     }
-    const result = this.call("result", node.loc.end.line, scope);
+    const result = this.call("result", node.loc.end, scope);
     editor.insert(node.end, `;${result};${this.leave}return ${frame}.r;`);
   }
 
@@ -208,7 +211,7 @@ export class FunctionRewriter {
   }
 
   DoWhileStatement(node, scope) {
-    this.lastLine = node.loc.start.line;
+    this.lastLine = this.findPlace(node.loc.start).line;
     this.body(node.body, scope);
     this.editor.insert(node.test.start, `${this.lineCall(node.test, scope, { isLoop: true })},`);
   }
