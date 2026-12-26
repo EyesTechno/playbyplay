@@ -104,6 +104,7 @@ export class Describer {
 
   array(array, parents) {
     const name = this.className(array) ?? "Array";
+    if (array.length === 0 && intrinsics.keys(array).length > 0) return `${name}(0) ${this.properties(array, parents)}`;
     const label = name === "Array" ? "" : `${name} `;
     if (parents.length >= MAX_DEPTH && array.length) return `${label}[...]`;
     const items = this.list(array.length, (index) => {
@@ -116,15 +117,18 @@ export class Describer {
   plain(object, parents) {
     const name = this.className(object) ?? "Object";
     const label = name === "Object" ? "" : `${name} `;
+    return `${label}${this.properties(object, parents)}`;
+  }
+
+  properties(object, parents) {
     const keys = intrinsics.keys(object);
     const inside = [...parents, object];
-    const content = this.braces(keys.length, parents, (index) => {
+    return this.braces(keys.length, parents, (index) => {
       const key = keys[index];
       const keyText = SIMPLE_KEY.test(key) ? key : describeString(key);
       const property = getOwnPropertyDescriptor(object, key);
       return `${keyText}: ${this.isHidden(key, property.value) ? HIDDEN : this.property(property, inside)}`;
     });
-    return `${label}${content}`;
   }
 
   // Returns undefined for objects that are not of the kinds of SPECIAL.

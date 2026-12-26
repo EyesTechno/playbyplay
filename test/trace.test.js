@@ -550,6 +550,29 @@ new Account(10).add('5')`,
             returns false (time)`,
 );
 
+shows(
+  "shows the properties of an array that the program takes for an object",
+  `function count(words) {
+  'use trace'
+  const times = []
+  for (const word of words) times[word] = (times[word] ?? 0) + 1
+  return times
+}
+count(['a', 'a'])`,
+  `
+    count #1 app.mjs:1
+            words = ['a', 'a']
+        3 |   const times = []
+            times = []
+        4 |   for (const word of words) times[word] = (times[word] ?? 0) + 1
+            word = 'a'
+            times = Array(0) { a: 1 } (was [])
+        4 |   for (const word of words) times[word] = (times[word] ?? 0) + 1
+            times = Array(0) { a: 2 } (was Array(0) { a: 1 })
+        5 |   return times
+            returns Array(0) { a: 2 } (time)`,
+);
+
 test("says how long a slow line took", (t) => {
   const source = `async function wait() {
   'use trace'
