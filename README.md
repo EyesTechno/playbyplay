@@ -29,7 +29,7 @@ The list has two prices, but `i` gets to 2, and there `sum` turns into `NaN`. Th
 It needs Node.js 22.15 or later. There is nothing to configure. Install it in your project:
 
 ```bash
-npm install --save-dev github:EyesTechno/playbyplay#v0.1.0
+npm install --save-dev github:EyesTechno/playbyplay#v0.2.0
 ```
 
 Then run your program or your tests with it:
@@ -66,8 +66,6 @@ export default defineConfig({
   plugins: [playbyplay()],
 })
 ```
-
-It is not in v0.1.0. Until the next version, install it with `github:EyesTechno/playbyplay`.
 
 Vitest shows the trace under the name of the test, with the lines of your own TypeScript or JSX file:
 
