@@ -4,14 +4,15 @@ import { Editor } from "./editor.js";
 import { FunctionRewriter } from "./function-rewriter.js";
 import { ENTER, findFrameName } from "./names.js";
 import { makeSourceMap } from "./source-map.js";
-import { children, contains, declaredNames, functionName, isFunction, privateNames } from "./syntax.js";
+import { children, contains, declaredNames, functionName, isFunction, isShortArrow, NO_NAME, privateNames } from "./syntax.js";
 import { LINE_BREAK } from "./text.js";
 
 export { ENTER };
 
 const ANY_TYPE = ["module", "commonjs"];
 
-// Adds calls to the tracer to the functions that start with 'use trace'. See core.js for the result.
+// Adds calls to the tracer to the functions that start with 'use trace', or to all if the file does. See core.js for the
+// result.
 //
 //   file         the name to show
 //   addSite      the one of the tracer
@@ -32,10 +33,14 @@ export function rewrite(source, options) {
   const lines = original.split(LINE_BREAK);
   const addFileSite = (site) => addSite({ file, text: lines[site.line - 1] ?? "", ...site });
   const problems = [];
+  const isForAll = readDirective(tree) !== undefined;
 
   for (const { node, name, isInWith, ...around } of findFunctions(tree)) {
-    const directive = readDirective(node) ?? (all ? { watches: [] } : undefined);
-    if (!directive) continue;
+    const ownDirective = isShortArrow(node) ? undefined : readDirective(node.body);
+    // A short function without a name is often just a part of a line, such as the one in `list.map((item) => item.id)`.
+    const isIncluded = all || (isForAll && !(isShortArrow(node) && name === NO_NAME));
+    if (!ownDirective && !isIncluded) continue;
+    const directive = ownDirective ?? { watches: [] };
     const place = `${file}:${findPlace(node.loc.start).line}`;
     if (isInWith || contains(node.body, "WithStatement")) {
       problems.push(`${place}: cannot trace ${name}, because it uses "with"`);
@@ -78,7 +83,7 @@ function parseAny(source, sourceTypes, tokens) {
 
 const OUTSIDE = { outsideNames: new Set(), privateNames: [], className: undefined, isInWith: false };
 
-// All the functions with a block, with what they need to know about the code around them.
+// All the functions, with what they need to know about the code around them.
 function* findFunctions(node, parent, around = OUTSIDE) {
   const inside = { ...around };
   if (node.type === "ClassDeclaration" || node.type === "ClassExpression") {
@@ -86,7 +91,7 @@ function* findFunctions(node, parent, around = OUTSIDE) {
     inside.privateNames = [...around.privateNames, ...privateNames(node)];
   }
   if (node.type === "WithStatement") inside.isInWith = true;
-  if (isFunction(node) && node.body.type === "BlockStatement") {
+  if (isFunction(node)) {
     yield { node, name: functionName(node, parent, around.className), ...around };
   }
   if (isFunction(node) || node.type === "Program") {

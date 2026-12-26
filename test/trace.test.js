@@ -488,3 +488,26 @@ first({}); first({}); first({ name: 'Anna' }); second(1)`,
             age = 2
             returns undefined (time)`,
 );
+
+shows(
+  "traces a whole file, without the short functions that have no name",
+  `#!/usr/bin/env node
+'use trace'
+const priceOf = (item) => item.price
+const sum = (items) => {
+  return items.map((item) => priceOf(item)).length
+}
+sum([{ price: 2 }])`,
+  `
+    sum #1 app.mjs:4
+            items = [{ price: 2 }]
+        5 |   return items.map((item) => priceOf(item)).length
+
+    priceOf #1 app.mjs:3
+            item = { price: 2 }
+        3 | const priceOf = (item) => item.price
+            returns 2 (time)
+
+    sum #1 goes on
+            returns 1 (time)`,
+);

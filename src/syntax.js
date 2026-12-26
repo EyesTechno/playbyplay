@@ -15,6 +15,12 @@ export function walk(node, visit) {
   }
 }
 
+// Whether a function is an arrow without braces, such as `(price) => price * 2`.
+export const isShortArrow = (node) => isFunction(node) && node.body.type !== "BlockStatement";
+
+// The same as walk() for the content of a function, which can be a single expression.
+const walkBody = (root, visit) => walk({ content: root.body }, visit);
+
 export function contains(node, type) {
   let isFound = false;
   walk(node, (child) => {
@@ -89,7 +95,7 @@ export function allDeclaredNames(root) {
 // What `var` declares in a function.
 export function varNames(root) {
   const names = new Set();
-  walk(root.body, (node) => {
+  walkBody(root, (node) => {
     if (node.type === "VariableDeclaration" && node.kind === "var") {
       for (const name of declarationNames(node)) names.add(name);
     }
@@ -98,11 +104,17 @@ export function varNames(root) {
   return names;
 }
 
+// The functions that are declared directly in a function.
+export function directFunctionNames(root) {
+  if (isShortArrow(root)) return [];
+  return lexicalNames(root.body.body.filter(({ type }) => type === "FunctionDeclaration"));
+}
+
 // The functions that are declared in the blocks of a function, and not directly in it.
 export function blockFunctionNames(root) {
   const direct = new Set(root.body.body);
   const names = [];
-  walk(root.body, (node) => {
+  walkBody(root, (node) => {
     if (node.type === "FunctionDeclaration" && !direct.has(node)) names.push(node.id.name);
     return !isFunction(node);
   });
@@ -112,7 +124,7 @@ export function blockFunctionNames(root) {
 // The variables that a function assigns to, and the ones that hold the objects whose properties it assigns to.
 export function assignedNames(root) {
   const names = new Set();
-  walk(root.body, (node) => {
+  walkBody(root, (node) => {
     for (const name of assignedByNode(node)) names.add(name);
   });
   return [...names];
@@ -145,7 +157,7 @@ export const privateNames = ({ body }) =>
 // If it uses its own `this`. The ones in functions and classes inside are others.
 export function usesThis(root) {
   let isFound = false;
-  walk(root.body, (node) => {
+  walkBody(root, (node) => {
     isFound ||= node.type === "ThisExpression";
     const hasOwnThis = node.type === "ClassBody" || (isFunction(node) && node.type !== "ArrowFunctionExpression");
     return !hasOwnThis;
@@ -153,10 +165,12 @@ export function usesThis(root) {
   return isFound;
 }
 
+// For functions without one.
+export const NO_NAME = "(anonymous)";
+
 // The name that a person would call a function by. `parent` is the node around it.
 export function functionName(node, parent, className) {
   if (node.id) return node.id.name;
-  const unknown = "(anonymous)";
   switch (parent?.type) {
     case "MethodDefinition":
     case "PropertyDefinition":
@@ -164,12 +178,12 @@ export function functionName(node, parent, className) {
     case "Property":
       return keyName(parent);
     case "VariableDeclarator":
-      return parent.id.name ?? unknown;
+      return parent.id.name ?? NO_NAME;
     case "AssignmentPattern":
     case "AssignmentExpression":
-      return parent.left.name ?? parent.left.property?.name ?? unknown;
+      return parent.left.name ?? parent.left.property?.name ?? NO_NAME;
     default:
-      return unknown;
+      return NO_NAME;
   }
 }
 

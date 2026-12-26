@@ -22,14 +22,14 @@ const READING = new Set([
   "UnaryExpression",
 ]);
 
-// Reads the 'use trace' of a function, such as 'use trace if user.id === 3: user.city, list.length'. Returns undefined
-// if it has none, and if not:
+// Reads the 'use trace' at the start of a function or a file, such as 'use trace if user.id === 3: user.city, list.length'.
+// Returns undefined if there is none, and if not:
 //
 //   condition  the expression after `if`: { text, names, privateNames }, with the variables that it reads
 //   watches    the ones after the colon
 //   problem    why it cannot use them
-export function readDirective(node) {
-  const texts = node.body.body.filter(({ directive }) => directive).map(({ expression }) => expression.value);
+export function readDirective({ body: statements }) {
+  const texts = statements.filter(({ directive }) => directive).map(({ expression }) => expression.value);
   const text = texts.find((candidate) => TRACE.test(candidate));
   if (text === undefined) return undefined;
   try {
