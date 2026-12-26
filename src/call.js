@@ -40,7 +40,7 @@ export class Call {
       if (times > this.tools.repeat || canWait) this.skip(siteId, values);
       else this.show(siteId, values);
     });
-    this.lineStart = this.tools.now();
+    if (!this.skipped) this.lineStart = this.tools.now();
   }
 
   // A round of a loop. The line before the loop already showed the first one.
@@ -132,14 +132,16 @@ export class Call {
     if (milliseconds >= SLOW_MILLISECONDS) this.send("slow", { milliseconds });
   }
 
-  // Only counts, so that long loops are not slow.
+  // Only counts, so that long loops are not slow. It asks for the time once, which takes longer than all the rest.
   skip(siteId, values) {
     const { now, sites } = this.tools;
-    this.skipped ??= new SkippedLines(now());
+    this.lineStart = now();
+    this.skipped ??= new SkippedLines(this.lineStart);
     this.skipped.add(siteId, sites[siteId].line, values);
     // Without this, an endless loop would look as if nothing happened.
-    if (!this.skipped.isNewsTime(now())) return;
+    if (!this.skipped.isNewsTime(this.lineStart)) return;
     this.send("repeat", { ...this.skipped.summary(), isRunning: true });
     this.sendVariables(siteId, values);
+    this.lineStart = now();
   }
 }

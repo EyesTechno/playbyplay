@@ -16,8 +16,9 @@ export class SkippedLines {
   add(siteId, line, values) {
     this.siteId = siteId;
     this.values = values;
-    const { times } = this.times.get(siteId) ?? { times: 0 };
-    this.times.set(siteId, { line, times: times + 1 });
+    const known = this.times.get(siteId);
+    if (known) known.times++;
+    else this.times.set(siteId, { line, times: 1 });
   }
 
   // After one second, two, four...
