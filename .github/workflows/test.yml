@@ -41,7 +41,8 @@ jobs:
     strategy:
       matrix:
         include:
-          - { os: macos-latest, node: 24 }
+          # GitHub often has no free arm64 Mac, and then macos-latest fails without starting.
+          - { os: macos-15-intel, node: 24 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps: *steps
