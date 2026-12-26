@@ -6,6 +6,8 @@ const SLOW_MILLISECONDS = 10;
 
 // One call of a function. The code that rewrite.js adds uses `r` and the methods up to exit().
 export class Call {
+  // Without it, the code only uses `r`, fail() and exit().
+  on = true;
   // What the function returns.
   r;
   // How it ends: "return", "error", or "stop" if a generator is closed before its end.
