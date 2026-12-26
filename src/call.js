@@ -19,13 +19,14 @@ export class Call {
   // The lines without events since the last one with them, if there are any.
   skipped;
 
-  constructor(call, tools, { siteId, values, readers }) {
+  constructor(call, tools, { siteId, values, getReaders }) {
     const { describer, now, sites } = tools;
+    const { outerNames, quietNames } = sites[siteId];
     this.call = call;
     this.tools = tools;
     this.start = now();
     safely(() => {
-      this.variables = new Variables({ describer, readers, outerNames: sites[siteId].outerNames });
+      this.variables = new Variables({ describer, readers: getReaders(), outerNames, quietNames });
       this.send("call");
       this.sendVariables(siteId, values);
     });

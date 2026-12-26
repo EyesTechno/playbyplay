@@ -6,7 +6,16 @@ const IMPORTS = new Set(["ImportSpecifier", "ImportDefaultSpecifier", "ImportNam
 export const isFunction = (node) => FUNCTIONS.has(node.type);
 const isNode = (value) => typeof value?.type === "string";
 
-export const children = (node) => Object.values(node).flat().filter(isNode);
+// The same nodes are visited many times, and looking for what they have inside is slow.
+const knownChildren = new WeakMap();
+
+export function children(node) {
+  const known = knownChildren.get(node);
+  if (known) return known;
+  const found = Object.values(node).flat().filter(isNode);
+  knownChildren.set(node, found);
+  return found;
+}
 
 // Calls `visit` with everything inside a node, and goes on inside those for which it does not return false.
 export function walk(node, visit) {
@@ -153,6 +162,59 @@ function targetNames(target) {
   }
   return patternNames(object);
 }
+
+// The variables of a function, and of the ones inside, whose objects it could change. It cannot if it only calculates
+// with them, as in `size > limits.max`, and following a long table that never changes would be slow.
+export function exposedNames(root) {
+  const names = new Set();
+  const visit = (node) => {
+    if (node.type === "Identifier") names.add(node.name);
+    const inside = CALCULATIONS.has(node.type) ? children(node).flatMap(withoutReading) : variableChildren(node);
+    inside.forEach(visit);
+  };
+  visit(root);
+  return [...names];
+}
+
+const CALCULATIONS = new Set(["BinaryExpression", "TemplateLiteral", "UnaryExpression"]);
+
+// Nothing for `limits` or `limits.max`, and `getId()` for limits[getId()].
+function withoutReading(node) {
+  switch (node.type) {
+    case "Identifier":
+      return [];
+    case "ChainExpression":
+      return withoutReading(node.expression);
+    case "MemberExpression":
+      return [node.object, ...(node.computed ? [node.property] : [])].flatMap(withoutReading);
+    default:
+      return [node];
+  }
+}
+
+function variableChildren(node) {
+  const { computed, property, key, label } = node;
+  // `name` in user.name, { name: 1 } and `break name`.
+  const notVariable = computed ? undefined : (property ?? key ?? label);
+  return children(node).filter((child) => child !== notVariable);
+}
+
+// What a file gets from others that are not of the program, such as `fs` in `import fs from "node:fs"`, or all of
+// another file, as in `import * as names`.
+export function packageNames(tree) {
+  return tree.body.flatMap((node) => {
+    if (node.type === "ImportDeclaration") {
+      const isAll = node.specifiers.some(({ type }) => type === "ImportNamespaceSpecifier");
+      return isAll || isPackage(node.source) ? node.specifiers.map(({ local }) => local.name) : [];
+    }
+    if (node.type !== "VariableDeclaration") return [];
+    return node.declarations.filter(({ init }) => isRequire(init)).flatMap(({ id }) => patternNames(id));
+  });
+}
+
+const isPackage = ({ value }) => !/^[./]/.test(value);
+const isRequire = (node) =>
+  node?.type === "CallExpression" && node.callee.name === "require" && isPackage(node.arguments[0] ?? {});
 
 // The names with `#` that a class declares, without it.
 export const privateNames = ({ body }) =>

@@ -412,6 +412,41 @@ try { readStrictly() } catch {}`,
   { name: "app.cjs" },
 );
 
+shows(
+  "shows a variable from outside when something inside it changes, whoever does it",
+  `import { join } from 'node:path'
+const defaults = { size: 1, tags: ['base'] }
+const seen = new Set()
+const limits = { max: 3 }
+const log = { write(text) { this.last = text } }
+class Server { visits = 0 }
+const server = new Server()
+function open(name) {
+  'use trace'
+  const options = { ...defaults, name }
+  options.tags.push('own')
+  if (seen.size < limits.max) seen.add(name)
+  log.write(join(name))
+  server.visits += 0
+}
+open('b')`,
+  `
+    open #1 app.mjs:8
+            name = 'b'
+            server = Server { visits: 0 }
+       10 |   const options = { ...defaults, name }
+            options = { size: 1, tags: ['base'], name: 'b' }
+       11 |   options.tags.push('own')
+            options = { size: 1, tags: ['base', 'own'], name: 'b' } (was { size: 1, tags: ['base'], name: 'b' })
+            defaults = { size: 1, tags: ['base', 'own'] } (was { size: 1, tags: ['base'] })
+       12 |   if (seen.size < limits.max) seen.add(name)
+            seen = Set(1) { 'b' } (was Set(0) {})
+       13 |   log.write(join(name))
+            log = { write: [Function write], last: 'b' } (was { write: [Function write] })
+       14 |   server.visits += 0
+            returns undefined (time)`,
+);
+
 test("says how long a slow line took", (t) => {
   const source = `async function wait() {
   'use trace'
