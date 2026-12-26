@@ -1,8 +1,9 @@
 // Runs the tests of test/vitest with the real Vitest.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { run } from "./helpers.js";
+import { run, temporaryFolder } from "./helpers.js";
 
 const VITEST = join(import.meta.dirname, "..", "node_modules", "vitest", "vitest.mjs");
 
@@ -14,6 +15,14 @@ function runVitest(env) {
   });
   return { stdout, stderr: stderr.replaceAll(/\(\d[\d.]* m?s\)/g, "(time)").replaceAll("\r\n", "\n") };
 }
+
+test("writes a trace for other programs", (t) => {
+  const file = join(temporaryFolder(t), "trace.jsonl");
+  const { stderr } = runVitest({ PLAYBYPLAY_JSON: file });
+  assert.doesNotMatch(stderr, /total #1/);
+  const events = readFileSync(file, "utf8").trim().split("\n").map(JSON.parse);
+  assert.ok(events.some(({ type, call, text }) => type === "return" && call.name === "total" && text === "16"));
+});
 
 const plain = runVitest({ WITHOUT_TRACE: "1" });
 const traced = runVitest({});

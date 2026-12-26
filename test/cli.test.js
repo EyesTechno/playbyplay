@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
@@ -40,10 +40,31 @@ test("takes the value of an option after a space or an equals sign", (t) => {
   assert.match(playbyplay(["--calls=", "app.mjs"], { cwd }).stderr, /--calls needs a number/);
 });
 
+test("writes a trace for other programs, with the one of its processes", (t) => {
+  const source = `import { fork } from 'node:child_process'
+const twice = (n) => { 'use trace'; return n * 2 }
+twice(2)
+process.chdir('/')
+if (!process.argv[2]) fork(process.argv[1], ['child'])`;
+  const cwd = writeProgram(t, source);
+  const file = join(cwd, "trace.jsonl");
+  writeFileSync(file, "old");
+  const { stderr, status } = playbyplay(["--json", "trace.jsonl", "app.mjs"], { cwd });
+  assert.deepEqual({ stderr, status }, { stderr: "", status: 0 });
+
+  const events = readFileSync(file, "utf8").trim().split("\n").map(JSON.parse);
+  assert.deepEqual(events.slice(0, 4).map(({ type }) => type), ["call", "variable", "line", "return"]);
+  const [{ process: parent, ...call }] = events;
+  assert.deepEqual(call, { thread: 0, type: "call", call: { name: "twice", number: 1, file: "app.mjs", line: 2 } });
+  assert.equal(events.filter(({ process }) => process !== parent).length, 4);
+});
+
 test("explains what is wrong", () => {
   assert.match(playbyplay([]).stderr, /which file\?/);
   assert.match(playbyplay(["--repeat", "app.js"]).stderr, /--repeat needs a number/);
   assert.equal(playbyplay(["--calls", "0", "app.js"]).status, 2);
+  assert.match(playbyplay(["--json"]).stderr, /--json needs a file/);
+  assert.match(playbyplay(["--json", "no/folder/trace.jsonl", "app.js"]).stderr, /no such file or directory/);
   assert.match(playbyplay(["--help"]).stdout, /--show-secrets/);
   assert.match(playbyplay(["--version"]).stdout, /^\d+\.\d+\.\d+\n$/);
 });

@@ -1,8 +1,11 @@
+import { resolve } from "node:path";
+
 // The options of the command. It gives them to the program in environment variables, which also work with --import.
 export const OPTIONS = {
-  "--repeat": { variable: "PLAYBYPLAY_REPEAT", hasNumber: true },
-  "--calls": { variable: "PLAYBYPLAY_CALLS", hasNumber: true },
-  "--show-secrets": { variable: "PLAYBYPLAY_SHOW_SECRETS", hasNumber: false },
+  "--repeat": { variable: "PLAYBYPLAY_REPEAT", value: "number" },
+  "--calls": { variable: "PLAYBYPLAY_CALLS", value: "number" },
+  "--json": { variable: "PLAYBYPLAY_JSON", value: "file" },
+  "--show-secrets": { variable: "PLAYBYPLAY_SHOW_SECRETS" },
 };
 
 export const isCount = (text) => /^[1-9]\d{0,8}$/.test(text);
@@ -12,6 +15,7 @@ const readCount = (text = "") => (isCount(text) ? Number(text) : undefined);
 export const readSettings = (env) => ({
   repeat: readCount(env.PLAYBYPLAY_REPEAT),
   calls: readCount(env.PLAYBYPLAY_CALLS),
+  jsonFile: env.PLAYBYPLAY_JSON ? resolve(env.PLAYBYPLAY_JSON) : undefined,
   showSecrets: env.PLAYBYPLAY_SHOW_SECRETS === "1",
 });
 

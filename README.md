@@ -137,9 +137,16 @@ With the command, the trace goes to stderr, so it does not mix with the output o
 | --- | --- | --- |
 | `--repeat 100` | `PLAYBYPLAY_REPEAT=100` | How many times a call shows the same line. Normally 10 |
 | `--calls 200` | `PLAYBYPLAY_CALLS=200` | How many calls of each function it shows. Normally 50, and after them only errors |
+| `--json trace.jsonl` | `PLAYBYPLAY_JSON=trace.jsonl` | Writes the trace to this file for other programs, and not to the terminal |
 | `--show-secrets` | `PLAYBYPLAY_SHOW_SECRETS=1` | Also shows the values that it hides |
 
 Options go before the file: `npx playbyplay --repeat 100 app.js`.
+
+With `--json`, each line of the file is an event, and [src/core.js](src/core.js) says which ones there are. The command empties the file first, and the variable only adds to it. A page in a browser cannot write it.
+
+```json
+{"process":812,"thread":0,"type":"variable","call":{"name":"average","number":1,"file":"app.js","line":1},"name":"sum","text":"30","isNew":false,"was":"10"}
+```
 
 ### Secrets
 

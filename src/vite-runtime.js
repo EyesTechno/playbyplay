@@ -1,6 +1,7 @@
 // The tracer for code that comes from Vite. It runs in Node.js, with Vitest or not, and in browsers.
 import { toConsoleArguments } from "./console-colors.js";
 import { createFormatter } from "./format.js";
+import { toJsonLine } from "./json-lines.js";
 import { OPEN } from "./names.js";
 import { watchProxies } from "./proxies.js";
 import { createTracer } from "./tracer.js";
@@ -10,7 +11,7 @@ const STDERR = 2;
 // Undefined in browsers.
 const getNodeModule = globalThis.process?.getBuiltinModule;
 const nodeTypes = getNodeModule?.("node:util").types;
-const writeSync = getNodeModule?.("node:fs").writeSync;
+const { appendFileSync, writeSync } = getNodeModule?.("node:fs") ?? {};
 
 // Tests can replace the console and the clock, so it takes them before.
 const { console, performance } = globalThis;
@@ -39,7 +40,8 @@ function install() {
   Object.defineProperty(globalThis, OPEN, { value: open });
 }
 
-function createWriter({ hasColors }) {
+function createWriter({ hasColors, jsonFile }) {
+  if (jsonFile && nodeTypes) return createJsonWriter(jsonFile);
   const format = createFormatter({ hasColors: hasColors || !nodeTypes });
   // The console ends the line itself.
   const formatLine = (event) => format(event).slice(0, -1);
@@ -48,6 +50,11 @@ function createWriter({ hasColors }) {
     if (event.isRunning) writeNow(event);
     else logInNode(formatLine(event));
   };
+}
+
+function createJsonWriter(file) {
+  const source = { process: process.pid, thread: getNodeModule("node:worker_threads").threadId };
+  return (event) => appendFileSync(file, toJsonLine(event, source));
 }
 
 // Vitest shows what goes to the console when the test lets it, and an endless loop never does.
