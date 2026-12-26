@@ -21,7 +21,8 @@ for (const name of readdirSync(folder).filter((name) => name.includes("."))) {
   test(`${name} does the same with a trace`, () => {
     assert.equal(withoutNodeSteps(traced.stdout), withoutNodeSteps(plain.stdout));
     assert.equal(traced.status, plain.status);
-    assert.doesNotMatch(traced.stderr, /playbyplay|cannot be shown/);
+    // No messages of playbyplay, and none of its files in a stack. The folder around can have the same name.
+    assert.doesNotMatch(traced.stderr, /playbyplay: |\bsrc[\\/][\w-]+\.js:\d|cannot be shown/);
     assert.match(traced.stderr, /returns|throws|stops early|\d \|/);
   });
 }
