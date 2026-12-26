@@ -38,7 +38,4 @@ export function withDeclaration(scope, declaration) {
   return copy;
 }
 
-// What a place tells the tracer about its variables, in the order of their values.
 export const describeScope = (scope) => [...scope].map(([name, variable]) => ({ name, ...variable }));
-
-export const readScope = (scope) => `[${[...scope.keys()].join()}]`;

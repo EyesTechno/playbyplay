@@ -1,4 +1,4 @@
-import { createScope, describeScope, readScope, withDeclaration, withNames, withoutNames } from "./scope.js";
+import { createScope, describeScope, withDeclaration, withNames, withoutNames } from "./scope.js";
 import {
   allDeclaredNames,
   assignedNames,
@@ -11,6 +11,7 @@ import {
   usesThis,
   varNames,
 } from "./syntax.js";
+import { Watches } from "./watches.js";
 
 // Nothing runs at their own line. What they have inside has its own lines.
 const WITHOUT_LINE = new Set([
@@ -42,6 +43,7 @@ export class FunctionRewriter {
   lastSite;
   // What to add where the function ends, if there is no `finally` for it.
   leave;
+  watches;
 
   constructor(node, { editor, frame, enter, findPlace, addSite }) {
     this.node = node;
@@ -52,7 +54,9 @@ export class FunctionRewriter {
     this.addSite = addSite;
   }
 
-  run(name, outsideNames) {
+  // `around` is what rewrite.js knows about the code around the function, and the expressions to watch. It returns the
+  // text of the ones that no place of the function can read.
+  run(name, around) {
     const { node, editor, frame } = this;
     const scope = createScope({ params: paramNames(node), vars: varNames(node) });
     const statements = node.body.body.filter(({ directive }) => directive === undefined);
@@ -62,18 +66,21 @@ export class FunctionRewriter {
     const canCatch = this.canCatch();
     this.leave = canCatch ? "" : `${frame}.exit();`;
 
-    const outerNames = this.outerNames(outsideNames);
+    const outerNames = this.outerNames(around.outsideNames);
+    this.watches = new Watches(node, { ...around, outerNames });
     const readers = outerNames.map((outerName) => `()=>${outerName}`);
     const site = this.site(node.loc.start, scope, { name, outerNames });
-    editor.insert(start, `;const ${frame}=${this.enter}(${site},${readScope(scope)},[${readers}]);`);
+    editor.insert(start, `;const ${frame}=${this.enter}(${site},${this.read(scope)},[${readers}]);`);
     if (canCatch) editor.insert(start, "try{");
 
     const lastScope = this.statements(statements, scope);
     editor.insert(end, `;${this.call("end", node.loc.end, lastScope)};`);
     editor.insert(end, this.leave);
-    if (!canCatch) return;
-    const error = `${frame}e`;
-    editor.insert(end, `}catch(${error}){${HIDE_LINE}throw ${frame}.fail(${error})}finally{${frame}.exit()}`);
+    if (canCatch) {
+      const error = `${frame}e`;
+      editor.insert(end, `}catch(${error}){${HIDE_LINE}throw ${frame}.fail(${error})}finally{${frame}.exit()}`);
+    }
+    return { unreadable: this.watches.unreadable() };
   }
 
   // The functions of a function can go in the block of a `try`, unless they share their name with something else. Then
@@ -96,12 +103,21 @@ export class FunctionRewriter {
 
   site(position, scope, more) {
     const { line } = this.findPlace(position);
-    this.lastSite = this.addSite({ line, variables: describeScope(scope), ...more });
+    this.lastSite = this.addSite({ line, variables: this.describe(scope), ...more });
     return this.lastSite;
   }
 
+  // What a place tells the tracer about its variables and the watched expressions, in the order of their values.
+  describe(scope) {
+    return [...describeScope(scope), ...this.watches.describe(scope)];
+  }
+
+  read(scope) {
+    return `[${[...scope.keys(), ...this.watches.read(scope)]}]`;
+  }
+
   call(method, position, scope, more) {
-    return `${this.frame}.${method}(${this.site(position, scope, more)},${readScope(scope)})`;
+    return `${this.frame}.${method}(${this.site(position, scope, more)},${this.read(scope)})`;
   }
 
   // The call for the line where a node starts. A loop shows its line in each round, and others only once if there are

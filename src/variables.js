@@ -8,6 +8,9 @@ const MAX_OLD_VALUE = 40;
 // If there are more changes inside a value, it shows the value again.
 const MAX_DIFFERENCES = 3;
 
+// The value of an expression that failed, which is not equal to any other.
+const UNREADABLE = Symbol("unreadable");
+
 const isObject = (value) => (typeof value === "object" && value !== null) || typeof value === "function";
 
 // Remembers what the variables of a call had, to find the ones that are new or changed.
@@ -22,7 +25,10 @@ export class Variables {
 
   // Returns events of core.js. `variables` are the ones of a scope, and `values` what they have now.
   *changes(variables, values) {
-    for (const [index, variable] of variables.entries()) yield* this.change(variable, values[index]);
+    for (const [index, variable] of variables.entries()) {
+      if (variable.isWatched) yield* this.watchedChange(variable, values[index]);
+      else yield* this.change(variable, values[index]);
+    }
     for (const variable of this.outer) yield* this.outerChange(variable);
   }
 
@@ -37,6 +43,27 @@ export class Variables {
     // Without an object, `this` is undefined or has all the global variables.
     if (variable.name === "this" && (value === undefined || value === globalThis)) return;
     yield* this.change(variable, value);
+  }
+
+  // `read` runs an expression that the person wrote. If it fails, the reason is what they need to see.
+  *watchedChange(variable, read) {
+    let value;
+    try {
+      value = read();
+    } catch (error) {
+      yield* this.failedRead(variable, error);
+      return;
+    }
+    yield* this.change(variable, value);
+  }
+
+  *failedRead({ name, key }, error) {
+    const old = this.known.get(key);
+    const text = `[${this.describer.describe(error)}]`;
+    if (old?.text === text) return;
+    this.known.set(key, { text, isObject: false, value: UNREADABLE });
+    const was = old && this.shortText(name, old.text);
+    yield { type: "variable", name, text, isNew: !old, was };
   }
 
   *change({ name, key, isHoisted }, value) {
@@ -69,8 +96,12 @@ export class Variables {
 
   wholeChange(name, value, old) {
     const text = this.describer.describeNamed(name, value);
-    const canShowOld = old && text !== HIDDEN && old.text.length <= MAX_OLD_VALUE;
-    return { type: "variable", name, text, isNew: !old, was: canShowOld ? old.text : undefined };
+    return { type: "variable", name, text, isNew: !old, was: old && this.shortText(name, old.text) };
+  }
+
+  // Undefined if it is too long or a secret.
+  shortText(name, text) {
+    return text.length <= MAX_OLD_VALUE && !this.describer.isSecret(name) ? text : undefined;
   }
 
   // `differences` are the ones of differences.js, and `objects` the ones of snapshot.js.

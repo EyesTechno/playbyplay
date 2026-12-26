@@ -47,8 +47,9 @@ total #1 goes on
   assert.ok(traced.stderr.includes(expected), traced.stderr);
 });
 
-test("shows JSX as it is in the file", () => {
-  assert.match(traced.stderr, /\nTotal #1 cart\.tsx:27\n {8}items = \[\]\n(.*\n)? {3}29 \| {3}return \( \.\.\.\n/);
+test("shows JSX as it is in the file, and watches an import", () => {
+  assert.match(traced.stderr, /\nTotal #1 cart\.tsx:27\n {8}items = \[\]\n(.*\n){2,3} {3}29 \| {3}return \( \.\.\.\n/);
+  assert.match(traced.stderr, /\n {8}typeof taxOf = 'function'\n {8}items\.length = 0\n/);
 });
 
 test("shows the code of vi.hoisted, which runs first", () => {

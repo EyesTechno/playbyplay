@@ -8,6 +8,7 @@ const PARAMETER_NAMES = [
   ["d", "c"],
 ];
 const KEYWORDS = ["let", "const", "var"];
+const DIRECTIVES = ["'some directive';", "'use trace: a.length, b?.[c], typeof d, a + b, v0.x, c.missing.x'\n"];
 const STATEMENT_ENDS = [";", ";", "\n", ";\n", "; // comment\n"];
 
 const MAX_STATEMENTS = 80;
@@ -235,7 +236,7 @@ class ProgramWriter {
     if (depth > MAX_FUNCTION_DEPTH) return "(() => {})";
     const names = this.random.pick(PARAMETER_NAMES);
     const parameters = this.parameters(names);
-    const directive = this.random.chance(30) ? "'some directive';" : "";
+    const directive = this.random.chance(30) ? this.random.pick(DIRECTIVES) : "";
     const content = (kind) => {
       return `(${parameters}) {${directive}say("in");${this.statements(functionContext(depth, kind), new Set(names))}}`;
     };

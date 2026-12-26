@@ -138,6 +138,10 @@ function targetNames(target) {
   return patternNames(object);
 }
 
+// The names with `#` that a class declares, without it.
+export const privateNames = ({ body }) =>
+  body.body.filter(({ key }) => key?.type === "PrivateIdentifier").map(({ key }) => key.name);
+
 // If it uses its own `this`. The ones in functions and classes inside are others.
 export function usesThis(root) {
   let isFound = false;

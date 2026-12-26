@@ -346,7 +346,8 @@ process.stdout.write(calls.join())`;
 shows(
   "shows where a long or deep value changed",
   `const board = Array.from({ length: 5 }, () => Array(20).fill(0))
-const state = { user: { cart: { lines: [{ sku: 'a', product: { price: 10, amount: 1 } }] } }, seen: new Map([['b', []]]) }
+const cart = { lines: [{ sku: 'a', product: { price: 10, amount: 1 } }] }
+const state = { user: { cart }, seen: new Map([['b', []]]) }
 function change() {
   'use trace'
   board[3][15]++
@@ -357,21 +358,89 @@ function change() {
 }
 change()`,
   `
-    change #1 app.mjs:3
+    change #1 app.mjs:4
             board = [${`[${"0, ".repeat(10)}... 10 more], `.repeat(5).slice(0, 159)}...
             state = { user: { cart: { lines: [...] } }, seen: Map(1) { 'b' => [] } }
-        5 |   board[3][15]++
+        6 |   board[3][15]++
             board[3][15] = 1 (was 0)
-        6 |   state.user.cart.lines[0].product.amount = 2
+        7 |   state.user.cart.lines[0].product.amount = 2
             state.user.cart.lines[0].product.amount = 2 (was 1)
-        7 |   state.seen.get('b').push({ 'a b': 1 })
+        8 |   state.seen.get('b').push({ 'a b': 1 })
             state.seen.get('b')[0] = { 'a b': 1 }
-        8 |   delete state.user.cart.lines[0].sku
+        9 |   delete state.user.cart.lines[0].sku
             state.user.cart.lines[0].sku is gone (was 'a')
-        9 |   state.user.cart.lines = [1, 2, 3, 4, 5]
+       10 |   state.user.cart.lines = [1, 2, 3, 4, 5]
             state.user.cart.lines[0] = 1 (changed)
             state.user.cart.lines[1] = 2
             state.user.cart.lines[2] = 3
             ... 2 more changes in state
             returns undefined (time)`,
 );
+
+shows(
+  "watches the expressions of the directive, also the ones that cannot be read yet",
+  `class Account {
+  #balance = 5
+  pay(orders) {
+    'use trace: this.#balance, order.user.city, orders.length > 1'
+    for (const order of orders) {
+      this.#balance -= order.price
+    }
+  }
+}
+new Account().pay([{ price: 2, user: { city: 'Rome' } }, { price: 1 }])`,
+  `
+    Account.pay #1 app.mjs:3
+            orders = [{ price: 2, user: { city: 'Rome' } }, { price: 1 }]
+            this.#balance = 5
+            orders.length > 1 = true
+            this = Account {}
+        5 |     for (const order of orders) {
+            order = { price: 2, user: { city: 'Rome' } }
+            order.user.city = 'Rome'
+        6 |       this.#balance -= order.price
+            this.#balance = 3 (was 5)
+        5 |     for (const order of orders) {
+            order = { price: 1 } (was { price: 2, user: { city: 'Rome' } })
+            order.user.city = [TypeError: Cannot read properties of undefined (reading 'city')] (was 'Rome')
+        6 |       this.#balance -= order.price
+            this.#balance = 2 (was 3)
+            returns undefined (time)`,
+);
+
+shows(
+  "watches a variable from outside, and hides it if its name is the one of a secret",
+  `const settings = { rate: 2, password: 'hunter2' }
+const slow = () => { settings.rate = 3; settings.password = null }
+function run() {
+  'use trace: settings.rate, settings.password'
+  slow()
+}
+run()`,
+  `
+    run #1 app.mjs:3
+            settings.rate = 2
+            settings.password = <hidden>
+        5 |   slow()
+            settings.rate = 3 (was 2)
+            settings.password = null (changed)
+            returns undefined (time)`,
+);
+
+test("says why an expression cannot be watched, and traces the function without it", (t) => {
+  const reasonOf = (watched) => {
+    const { trace: text } = trace(t, `function f(a) {\n  "use trace: ${watched}"\n  { let b = 1 }\n}\nf(1)`);
+    assert.match(text, /a = 1\n/);
+    return text.match(/^playbyplay: app.mjs:1: (.*)/)?.[1];
+  };
+  const onlyReads = "cannot watch that in f: it can only have variables, properties and operators";
+  for (const text of ["a.save()", "a = 2", "a++", "delete a.b", "() => a", "arguments"]) {
+    assert.equal(reasonOf(text), onlyReads, text);
+  }
+  assert.equal(reasonOf("a b"), 'cannot watch that in f: it cannot read "b"');
+  assert.match(reasonOf("a."), /^cannot watch that in f: Unexpected token/);
+  assert.match(reasonOf("await a"), /^cannot watch that in f: /);
+  assert.equal(reasonOf("a\\n.b"), "cannot watch that in f: it has more than one line");
+  assert.equal(reasonOf("a.#b"), "cannot watch a.#b in f: it is never there");
+  assert.equal(reasonOf("b.c"), undefined);
+});

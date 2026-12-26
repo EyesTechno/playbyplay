@@ -25,7 +25,7 @@ export function total(items: Item[]): number {
 }
 
 export function Total({ items }: { items: Item[] }) {
-  "use trace";
+  "use trace: typeof taxOf, items.length";
   return (
     <b>
       {total(items)}
