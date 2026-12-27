@@ -23,8 +23,8 @@ export { ENTER };
 
 const ANY_TYPE = ["module", "commonjs"];
 
-// Adds calls to the tracer to the functions that start with 'use trace', or to all if the file does. See core.js for the
-// result.
+// Adds calls to the tracer to the functions that start with 'use trace', or to all if the file does.
+// See core.js for the result.
 //
 //   file         the name to show
 //   addSite      the one of the tracer

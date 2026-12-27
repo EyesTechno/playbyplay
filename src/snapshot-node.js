@@ -13,7 +13,8 @@ export class NodeReader {
     this.describer = describer;
   }
 
-  // `key` is the one of the property with the value, and `around` is { object, depth, around } of the object that has it.
+  // `key` is the one of the property with the value, and `around` is
+  // { object, depth, around } of the object that has it.
   read(value, key, around) {
     const { describer } = this;
     if (value === null || value === undefined) return { value };

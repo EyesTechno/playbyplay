@@ -22,7 +22,8 @@ const READING = new Set([
   "UnaryExpression",
 ]);
 
-// Reads the 'use trace' at the start of a function or a file, such as 'use trace if user.id === 3: user.city, list.length'.
+// Reads the 'use trace' at the start of a function or a file, such as
+// 'use trace if user.id === 3: user.city, list.length'.
 // Returns undefined if there is none, and if not:
 //
 //   condition  the expression after `if`: { text, names, privateNames }, with the variables that it reads
