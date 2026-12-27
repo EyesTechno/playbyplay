@@ -29,7 +29,7 @@ The list has two prices, but `i` gets to 2, and there `sum` turns into `NaN`. Th
 It needs Node.js 22.15 or later. There is nothing to configure. Install it in your project:
 
 ```bash
-npm install --save-dev github:EyesTechno/playbyplay#v0.3.1
+npm install --save-dev github:EyesTechno/playbyplay#v0.4.0
 ```
 
 Then run your program or your tests with it:
