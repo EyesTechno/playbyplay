@@ -12,6 +12,9 @@ const MAX_STRING = 80;
 const MAX_NAME = 80;
 const MAX_LENGTH = 160;
 
+// The second one is the one of AggregateError.
+const REASONS = ["cause", "errors"];
+
 const SIMPLE_KEY = /^[\w$]+$/;
 
 // The kinds of objects whose content is not in their properties.
@@ -138,7 +141,7 @@ export class Describer {
         case DOMException.prototype:
           return describeError(intrinsics.domErrorName(object), intrinsics.domErrorMessage(object));
         case Error.prototype:
-          return this.error(object);
+          return this.error(object, parents);
         case intrinsics.typedArrayPrototype:
           return this.typedArray(object);
       }
@@ -179,11 +182,22 @@ export class Describer {
   }
 
   // Without the stack, because making its text can run code of the program.
-  error(error) {
+  error(error, parents) {
     const ownName = this.data(error, "name");
     const hasOwnName = typeof ownName === "string" && ownName !== "Error";
     const name = hasOwnName ? ownName : (this.className(error) ?? "Error");
-    return describeError(name, this.data(error, "message"));
+    return `${describeError(name, this.data(error, "message"))}${this.reasons(error, parents)}`;
+  }
+
+  // The errors that are the reason of another one, such as the one of the network in `fetch failed`.
+  reasons(error, parents) {
+    const found = REASONS.filter((name) => getOwnPropertyDescriptor(error, name));
+    if (found.length === 0) return "";
+    const content = this.braces(found.length, parents, (index) => {
+      const property = getOwnPropertyDescriptor(error, found[index]);
+      return `${found[index]}: ${this.property(property, [...parents, error])}`;
+    });
+    return ` ${content}`;
   }
 
   braces(size, parents, describeItem) {
