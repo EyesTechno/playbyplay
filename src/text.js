@@ -1,8 +1,14 @@
 // The ones of JavaScript.
 export const LINE_BREAK = /\r\n|[\n\r\u2028\u2029]/;
 
-// Control characters could change what the terminal shows, and so could the ones that change the direction of text.
-const UNSAFE = /[\0-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069\ufeff]/g;
+const UNSAFE_PARTS = [
+  // Control characters could change what the terminal shows, and so could the ones that change the direction of text.
+  "\\0-\\x1f\\x7f-\\x9f\\u200e\\u200f\\u2028-\\u202e\\u2066-\\u2069",
+  // These cannot be seen or look like a space, so a text with one is not equal to another that looks the same. The ones
+  // that join letters or emojis are normal in a text.
+  "\\xa0\\xad\\u2000-\\u200b\\u202f\\u205f\\u2060\\ufeff",
+];
+const UNSAFE = new RegExp(`[${UNSAFE_PARTS.join("")}]`, "g");
 const SHORT_ESCAPES = { "\n": "\\n", "\r": "\\r", "\t": "\\t" };
 
 export const escapeUnsafe = (text) =>

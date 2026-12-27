@@ -78,6 +78,12 @@ test("escapes what could change the terminal", () => {
   assert.equal(describe({ "\x1b": 1 }), "{ '\\u{1b}': 1 }");
 });
 
+test("shows the characters that cannot be seen or look like a space", () => {
+  assert.equal(describe("\u200broot"), "'\\u{200b}root'");
+  assert.equal(describe("10\xa0€ 3:00\u202fPM"), "'10\\u{a0}€ 3:00\\u{202f}PM'");
+  assert.equal(describe("👩‍💻"), "'👩‍💻'");
+});
+
 test("shows what only looks like a secret", () => {
   assert.equal(describer.describeNamed("tokenize", ["1"]), "['1']");
   const form = { showPassword: false, isTokenValid: true, password: null };
