@@ -77,9 +77,9 @@ test("sees changes in a set, a date, an address and an object that only pretends
 test("sees a change behind two keys of a map that look the same", () => {
   const long = "k".repeat(200);
   const map = new Map([
-    [`${long}1`, 1],
-    [`${long}2`, 1],
+    [`${long}1${long}`, 1],
+    [`${long}2${long}`, 1],
   ]);
-  const change = () => map.set(`${long}2`, 2);
-  assert.match(saysAfter(map, change)[0], /^value\.get\('k+'\.\.\. 121 more characters\) = 2$/);
+  const change = () => map.set(`${long}2${long}`, 2);
+  assert.match(saysAfter(map, change)[0], /^value\.get\('k+'\.\.\. 321 more characters \.\.\.'k+'\) = 2$/);
 });

@@ -91,7 +91,8 @@ export class Variables {
     const { copy, objects } = this.copy(name, value);
     const differences = old?.root && copy.root ? findDifferences(old.root, copy.root, name) : [];
     const hasSameText = old?.text === copy.text && old.isObject === copy.isObject;
-    if (hasSameText && differences.length === 0) return;
+    // A long text can be another one, although what is shown of it is the same.
+    if (hasSameText && copy.isObject && differences.length === 0) return;
     this.known.set(key, copy);
 
     const isShort = old && !hasSameText && old.text.length <= MAX_OLD_VALUE;

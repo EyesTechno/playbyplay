@@ -53,7 +53,7 @@ test("shows what is inside objects without properties", () => {
 
 test("stays short", () => {
   assert.equal(describe(Array(1000).fill(7)), "[7, 7, 7, 7, 7, 7, 7, 7, 7, 7, ... 990 more]");
-  assert.equal(describe("x".repeat(1080)), `'${"x".repeat(80)}'... 1,000 more characters`);
+  assert.equal(describe("x".repeat(1080)), `'${"x".repeat(50)}'... 1,000 more characters ...'${"x".repeat(30)}'`);
   assert.equal(describe({ a: { b: { c: { d: 1 } } } }), "{ a: { b: { c: {...} } } }");
   const wide = Array.from({ length: 50 }, () => Array.from({ length: 50 }, () => "some text"));
   assert.ok(describe(wide).length < 170);
