@@ -31,7 +31,7 @@ export function createTracer({ onEvent, isProxy, now = defaultNow, showSecrets =
   };
 
   // Starts a call of a function. The code uses the methods of the result.
-  const enter = (siteId, values, readers, condition) => {
+  const enter = (siteId, values, getReaders, condition) => {
     if (isBusy) return new HiddenCall();
     const site = sites[siteId];
     site.total ??= { calls: 0, shown: 0, errors: 0, hasFailed: false };
@@ -40,7 +40,7 @@ export function createTracer({ onEvent, isProxy, now = defaultNow, showSecrets =
     const call = { name, number: total.calls, file, line };
     if (condition && !holds(condition, call, total)) return new HiddenCall();
     total.shown++;
-    if (total.shown <= calls) return new Call(call, tools, { siteId, values, readers });
+    if (total.shown <= calls) return new Call(call, tools, { siteId, values, getReaders });
     if (total.shown === calls + 1) safely(() => onEvent({ type: "quiet", call, calls }));
     return new QuietCall(call, tools, total);
   };

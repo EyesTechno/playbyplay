@@ -4,7 +4,17 @@ import { Editor } from "./editor.js";
 import { FunctionRewriter } from "./function-rewriter.js";
 import { ENTER, findFrameName } from "./names.js";
 import { makeSourceMap } from "./source-map.js";
-import { children, contains, declaredNames, functionName, isFunction, isShortArrow, NO_NAME, privateNames } from "./syntax.js";
+import {
+  children,
+  contains,
+  declaredNames,
+  functionName,
+  isFunction,
+  isShortArrow,
+  NO_NAME,
+  packageNames,
+  privateNames,
+} from "./syntax.js";
 import { LINE_BREAK } from "./text.js";
 
 export { ENTER };
@@ -35,6 +45,7 @@ export function rewrite(source, options) {
   const placeOf = (node) => `${file}:${findPlace(node.loc.start).line}`;
   const problems = findMistakes(tree, placeOf);
   const isForAll = readDirective(tree) !== undefined;
+  const packages = packageNames(tree);
 
   for (const { node, name, isInWith, ...around } of findFunctions(tree)) {
     const ownDirective = isShortArrow(node) ? undefined : readDirective(node.body);
@@ -50,7 +61,7 @@ export function rewrite(source, options) {
     if (directive.problem) problems.push(`${place}: cannot read the 'use trace' of ${name}: ${directive.problem}`);
     const frame = findFrameName(source);
     const rewriter = new FunctionRewriter(node, { editor, frame, enter, findPlace, addSite: addFileSite });
-    const { unreadable } = rewriter.run(name, { ...around, ...directive });
+    const { unreadable } = rewriter.run(name, { ...around, ...directive, packageNames: packages });
     for (const text of unreadable) problems.push(`${place}: cannot read ${text} in ${name}: it is not there`);
   }
   if (editor.edits.length === 0) return { code: undefined, problems };

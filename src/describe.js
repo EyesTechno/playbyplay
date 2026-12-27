@@ -26,6 +26,9 @@ const SPECIAL = new Set([
   intrinsics.typedArrayPrototype,
 ]);
 
+// An object without a prototype has no class.
+const DATA_CLASSES = new Set([undefined, "Object", "Array", "Map", "Set", "Date", "RegExp"]);
+
 export const isSpecial = (prototype) => SPECIAL.has(prototype);
 
 // Turns values into short text without running any code of the program: no getters, no toString and no proxies.
@@ -204,6 +207,11 @@ export class Describer {
 
   isSecret(name) {
     return !this.showSecrets && isSecretName(name);
+  }
+
+  isData(object) {
+    if (object === globalThis || this.isProxy(object)) return false;
+    return DATA_CLASSES.has(this.rawClassName(object));
   }
 
   className(object) {

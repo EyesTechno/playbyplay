@@ -5,6 +5,7 @@ import {
   blockFunctionNames,
   declarationNames,
   directFunctionNames,
+  exposedNames,
   isLexical,
   isShortArrow,
   lexicalNames,
@@ -33,7 +34,7 @@ const HIDE_LINE = "/* node-do-not-add-exception-line */";
 
 // Adds the calls to one function. For example, `let a = 1` and `return a` become:
 //
-//   const $$=__playbyplay__(0,[],[]);try{;$$.on&&$$.line(1,[]);
+//   const $$=__playbyplay__(0,[],()=>[]);try{;$$.on&&$$.line(1,[]);
 //   let a = 1;$$.on&&$$.line(2,[a]);
 //   $$.r = a;$$.on&&$$.result(3,[a]);return $$.r;
 //
@@ -64,17 +65,20 @@ export class FunctionRewriter {
     const outerNames = this.outerNames(around.outsideNames);
     this.watches = new Watches(node, { ...around, outerNames });
     const scope = createScope({ params: paramNames(node), vars: varNames(node) });
-    const enter = this.enterCall(scope, { name, outerNames });
+    const quietNames = this.quietNames(around, outerNames);
+    const enter = this.enterCall(scope, { name, outerNames, quietNames });
     if (isShortArrow(node)) this.shortArrow(enter, scope);
     else this.functionBody(enter, scope);
     return { unreadable: this.watches.unreadable() };
   }
 
-  enterCall(scope, { name, outerNames }) {
-    const readers = outerNames.map((outerName) => `()=>${outerName}`);
-    const site = this.site(this.node.loc.start, scope, { name, outerNames });
+  // The functions that read the variables from outside are in another one, so that a call that is not shown makes only
+  // one.
+  enterCall(scope, { name, outerNames, quietNames }) {
+    const readers = [...outerNames, ...quietNames].map((outerName) => `()=>${outerName}`);
+    const site = this.site(this.node.loc.start, scope, { name, outerNames, quietNames });
     const condition = this.watches.readCondition(scope);
-    return `const ${this.frame}=${this.enter}(${site},${this.read(scope)},[${readers}]${condition});`;
+    return `const ${this.frame}=${this.enter}(${site},${this.read(scope)},()=>[${readers}]${condition});`;
   }
 
   // The line with the error can have changed variables before. Here only the ones of the whole function can be read.
@@ -131,6 +135,17 @@ export class FunctionRewriter {
     const ownNames = allDeclaredNames(this.node);
     const changed = assignedNames(this.node).filter((name) => outsideNames.has(name) && !ownNames.has(name));
     return usesThis(this.node) ? ["this", ...changed] : changed;
+  }
+
+  // The other variables from outside that the function uses and could change inside, as in `seen.add(id)`.
+  quietNames({ outsideNames, packageNames, watches }, outerNames) {
+    const known = new Set([
+      ...allDeclaredNames(this.node),
+      ...packageNames,
+      ...outerNames,
+      ...watches.map(({ text }) => text),
+    ]);
+    return exposedNames(this.node).filter((name) => outsideNames.has(name) && !known.has(name));
   }
 
   site(position, scope, more) {
