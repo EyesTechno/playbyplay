@@ -126,7 +126,7 @@ The options are the environment variables below, such as `PLAYBYPLAY_REPEAT=100 
 - Each line before it runs, and then each variable that is new or changed, with the old value.
 - The place that changed inside a long value, such as `state.cart.lines[12].amount = 3 (was 2)`. It looks at the first 200 values inside each variable, up to 10 levels down.
 - What the function returns or throws, and how long it took. The time includes the work of the trace.
-- `this`, and the variables from outside that the function changes, also with a method, as in `seen.add(user)`.
+- `this`, and the variables from outside that change, in the function or in another one. It sees what methods change too, as in `seen.add(user)`.
 - `took 52 ms` after a line that needed 10 ms or more.
 - Which call a line belongs to. If several run at once, it says `load #2 goes on`.
 - A line that repeats, 10 times in each call, and then `... lines 4 to 5, 9,998 more times`. If it fails, it shows the last one with its variables. If it never ends, it says that it is still running.

@@ -11,6 +11,7 @@ import {
   lexicalNames,
   paramNames,
   patternNames,
+  usedNames,
   usesThis,
   varNames,
 } from "./syntax.js";
@@ -62,7 +63,7 @@ export class FunctionRewriter {
   // returns the text of the ones that it cannot read.
   run(name, around) {
     const { node } = this;
-    const outerNames = this.outerNames(around.outsideNames);
+    const outerNames = this.outerNames(around);
     this.watches = new Watches(node, { ...around, outerNames });
     const scope = createScope({ params: paramNames(node), vars: varNames(node) });
     const quietNames = this.quietNames(around, outerNames);
@@ -129,12 +130,15 @@ export class FunctionRewriter {
     return areUnique && !names.some((name) => others.has(name));
   }
 
-  // The variables from outside that the function changes, and `this`. The tracer reads them with care, because they may
-  // not be ready, as `this` before super().
-  outerNames(outsideNames) {
-    const ownNames = allDeclaredNames(this.node);
-    const changed = assignedNames(this.node).filter((name) => outsideNames.has(name) && !ownNames.has(name));
-    return usesThis(this.node) ? ["this", ...changed] : changed;
+  // `this`, the variables from outside that the function changes, and the ones that it uses and others change. The
+  // tracer reads them with care, because they may not be ready, as `this` before super().
+  outerNames({ outsideNames, reassignedNames }) {
+    const { node } = this;
+    const ownNames = allDeclaredNames(node);
+    const changing = usedNames(node).filter((name) => reassignedNames.has(name));
+    const names = new Set([...assignedNames(node), ...changing]);
+    const outerNames = [...names].filter((name) => outsideNames.has(name) && !ownNames.has(name));
+    return usesThis(node) ? ["this", ...outerNames] : outerNames;
   }
 
   // The other variables from outside that the function uses and could change inside, as in `seen.add(id)`.
