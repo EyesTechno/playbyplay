@@ -56,3 +56,18 @@ export function patternText(pattern) {
   }
   return `/${patternSource(pattern)}/${flags}`;
 }
+
+// Classes whose objects have no properties, by their prototype, and what tells all that one of them has.
+const readers = [
+  [Boolean.prototype, callable(Boolean.prototype.valueOf)],
+  [Number.prototype, callable(Number.prototype.valueOf)],
+  [URL.prototype, getter(URL.prototype, "href")],
+  [URLSearchParams.prototype, callable(URLSearchParams.prototype.toString)],
+];
+// Dates and times, which are in Node.js since version 26.
+const { Temporal = {} } = globalThis;
+for (const name of Object.getOwnPropertyNames(Temporal)) {
+  const { prototype } = Temporal[name];
+  if (prototype) readers.push([prototype, callable(prototype.toString)]);
+}
+export const contentReaders = new Map(readers);

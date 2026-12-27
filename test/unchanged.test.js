@@ -59,7 +59,7 @@ test("sees that something deep is not empty any more", () => {
   assert.deepEqual(saysAfter({ one: { two: { deep } }, filler }, change), [`value = ${text}`]);
 });
 
-test("sees changes in a set, a date and an object that only pretends to be a map", () => {
+test("sees changes in a set, a date, an address and an object that only pretends to be a map", () => {
   const item = { id: 1 };
   const fake = Object.assign(Object.create(Map.prototype), { id: 1 });
   const change = (value) => {
@@ -67,6 +67,9 @@ test("sees changes in a set, a date and an object that only pretends to be a map
   };
   assert.deepEqual(saysAfter(new Set([item]), () => change(item)), ["value = Set(1) { { id: 2 } }"]);
   assert.deepEqual(saysAfter({ fake }, () => change(fake)), ["value = { fake: Map { id: 2 } }"]);
+  const address = new URL("https://example.com/");
+  const goOn = () => address.searchParams.set("page", "2");
+  assert.deepEqual(saysAfter(address, goOn), ["value = URL(https://example.com/?page=2)"]);
   const days = [new Date(0)];
   assert.deepEqual(saysAfter(days, () => days[0].setTime(1)), ["value = [Date(1970-01-01T00:00:00.001Z)]"]);
 });

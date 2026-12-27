@@ -1,5 +1,5 @@
 import * as intrinsics from "./intrinsics.js";
-import { HIDDEN, isSecretName } from "./secrets.js";
+import { HIDDEN, hideInAddress, isSecretName } from "./secrets.js";
 import { cut, cutSafely, escapeUnsafe, formatNumber } from "./text.js";
 
 const { getOwnPropertyDescriptor, getPrototypeOf } = Reflect;
@@ -27,6 +27,7 @@ const SPECIAL = new Set([
   DOMException.prototype,
   Error.prototype,
   intrinsics.typedArrayPrototype,
+  ...intrinsics.contentReaders.keys(),
 ]);
 
 // An object without a prototype has no class.
@@ -145,6 +146,8 @@ export class Describer {
         case intrinsics.typedArrayPrototype:
           return this.typedArray(object);
       }
+      const read = intrinsics.contentReaders.get(prototype);
+      if (read) return this.withContent(object, read(object));
     }
     return undefined;
   }
@@ -179,6 +182,12 @@ export class Describer {
     const text = cutSafely(intrinsics.patternText(pattern), MAX_STRING);
     const lastIndex = this.data(pattern, "lastIndex");
     return lastIndex === 0 ? text : `${text} { lastIndex: ${this.value(lastIndex, [])} }`;
+  }
+
+  // Such as URL(https://example.com/), or Boolean(false), which counts as true because it is an object.
+  withContent(object, content) {
+    const text = this.showSecrets ? String(content) : hideInAddress(String(content));
+    return `${this.className(object)}(${cutSafely(text, MAX_LENGTH)})`;
   }
 
   // Without the stack, because making its text can run code of the program.

@@ -40,3 +40,13 @@ export function isSecretName(name) {
   if (known.size < MAX_KNOWN) known.set(name, isSecret);
   return isSecret;
 }
+
+// The password in ftp://ana:password@example.com.
+const ADDRESS_PASSWORD = /^([^/?#]*\/\/[^/?#:@]*:)[^/?#@]+(?=@)/;
+// `token=abc` in https://example.com/?page=2&token=abc.
+const ADDRESS_VALUE = /([^?&#=]+)=([^&#]+)/g;
+
+export const hideInAddress = (address) =>
+  address
+    .replace(ADDRESS_PASSWORD, `$1${HIDDEN}`)
+    .replace(ADDRESS_VALUE, (pair, name) => (isSecretName(name) ? `${name}=${HIDDEN}` : pair));
