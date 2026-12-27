@@ -13,6 +13,7 @@ import {
   isShortArrow,
   NO_NAME,
   packageNames,
+  privateFieldNames,
   privateNames,
   reassignedNames,
 } from "./syntax.js";
@@ -105,7 +106,14 @@ function parseAny(source, sourceTypes, tokens) {
   throw problems[0];
 }
 
-const OUTSIDE = { outsideNames: new Set(), privateNames: [], className: undefined, isInWith: false };
+const OUTSIDE = {
+  outsideNames: new Set(),
+  privateNames: [],
+  // Only the ones of the class whose object is `this`.
+  privateFieldNames: [],
+  className: undefined,
+  isInWith: false,
+};
 
 // All the functions, with what they need to know about the code around them.
 function* findFunctions(node, parent, around = OUTSIDE) {
@@ -113,6 +121,7 @@ function* findFunctions(node, parent, around = OUTSIDE) {
   if (node.type === "ClassDeclaration" || node.type === "ClassExpression") {
     inside.className = node.id?.name ?? "class";
     inside.privateNames = [...around.privateNames, ...privateNames(node)];
+    inside.privateFieldNames = privateFieldNames(node);
   }
   if (node.type === "WithStatement") inside.isInWith = true;
   if (isFunction(node)) {

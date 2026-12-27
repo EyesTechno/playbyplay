@@ -509,6 +509,47 @@ page()`,
             returns undefined (time)`,
 );
 
+shows(
+  "shows the private fields of `this` that the function uses, without running getters",
+  `class Base {}
+class Account extends Base {
+  #balance
+  #password = 'hunter2'
+  #unused = 1
+  constructor(balance) {
+    'use trace'
+    super()
+    this.#balance = balance
+  }
+  get #isRich() { return this.#balance > 1000 }
+  add(amount) {
+    'use trace'
+    this.#balance += amount
+    return this.#isRich && this.#password.length
+  }
+}
+new Account(10).add('5')`,
+  `
+    new Account #1 app.mjs:6
+            balance = 10
+        8 |     super()
+            this = Account {}
+            this.#balance = undefined
+        9 |     this.#balance = balance
+            this.#balance = 10 (was undefined)
+            returns undefined (time)
+
+    Account.add #1 app.mjs:12
+            amount = '5'
+            this = Account {}
+            this.#balance = 10
+            this.#password = <hidden>
+       14 |     this.#balance += amount
+            this.#balance = '105' (was 10)
+       15 |     return this.#isRich && this.#password.length
+            returns false (time)`,
+);
+
 test("says how long a slow line took", (t) => {
   const source = `async function wait() {
   'use trace'
@@ -606,9 +647,9 @@ new Account().pay([{ price: 2, user: { city: 'Rome' } }, { price: 1 }])`,
   `
     Account.pay #1 app.mjs:3
             orders = [{ price: 2, user: { city: 'Rome' } }, { price: 1 }]
-            this.#balance = 5
             orders.length > 1 = true
             this = Account {}
+            this.#balance = 5
         5 |     for (const order of orders) {
             order = { price: 2, user: { city: 'Rome' } }
             order.user.city = 'Rome'
