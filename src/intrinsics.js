@@ -13,9 +13,10 @@ export const typedArrayPrototype = getPrototypeOf(Uint8Array.prototype);
 const typedArrayName = getter(typedArrayPrototype, Symbol.toStringTag);
 export const typedArrayLength = getter(typedArrayPrototype, "length");
 export const isTypedArray = (object) => typedArrayName(object) !== undefined;
-// How many items a list has, or undefined for other objects.
+// How many items a list has, or undefined for other objects. An empty array can have properties with names, if the
+// program takes it for an object. Looking for them in the others would be slow.
 export function listSize(object) {
-  if (isArray(object)) return object.length;
+  if (isArray(object)) return object.length === 0 && keys(object).length > 0 ? undefined : object.length;
   return isTypedArray(object) ? typedArrayLength(object) : undefined;
 }
 
