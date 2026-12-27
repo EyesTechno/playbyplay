@@ -356,6 +356,32 @@ try { run(null) } catch {}`,
             throws TypeError: task is not a function (time)`,
 );
 
+shows(
+  "shows the first round of a `do` in one line under its own line",
+  `function count(n) {
+  'use trace'
+  do { n-- } while (n > 1)
+  do n++; while (n < 2)
+  do {
+    n--
+  } while (n > 1)
+}
+count(3)`,
+  `
+    count #1 app.mjs:1
+            n = 3
+        3 |   do { n-- } while (n > 1)
+            n = 2 (was 3)
+        3 |   do { n-- } while (n > 1)
+            n = 1 (was 2)
+        4 |   do n++; while (n < 2)
+            n = 2 (was 1)
+        6 |     n--
+            n = 1 (was 2)
+        7 |   } while (n > 1)
+            returns undefined (time)`,
+);
+
 test("says how long a slow line took", (t) => {
   const source = `async function wait() {
   'use trace'
