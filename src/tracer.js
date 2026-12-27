@@ -1,6 +1,7 @@
 import { Call } from "./call.js";
 import { Describer } from "./describe.js";
 import { HiddenCall, QuietCall } from "./quiet-call.js";
+import { isBusy, safely } from "./safely.js";
 
 // Follows the functions that rewrite.js changed, and says what they do with events. See core.js.
 //
@@ -12,7 +13,6 @@ import { HiddenCall, QuietCall } from "./quiet-call.js";
 //   calls        how many calls of each function it shows
 export function createTracer({ onEvent, isProxy, now = defaultNow, showSecrets = false, repeat = 10, calls = 50 }) {
   const sites = [];
-  const totals = new Map();
   const describer = new Describer({ isProxy, showSecrets });
   const tools = { sites, describer, onEvent, now, repeat };
 
@@ -24,7 +24,7 @@ export function createTracer({ onEvent, isProxy, now = defaultNow, showSecrets =
     try {
       return Boolean(condition());
     } catch (error) {
-      if (!total.hasFailed) onEvent({ type: "condition", call, text: describer.describe(error) });
+      if (!total.hasFailed) safely(() => onEvent({ type: "condition", call, text: describer.describe(error) }));
       total.hasFailed = true;
       return false;
     }
@@ -32,15 +32,16 @@ export function createTracer({ onEvent, isProxy, now = defaultNow, showSecrets =
 
   // Starts a call of a function. The code uses the methods of the result.
   const enter = (siteId, values, readers, condition) => {
-    const { name, file, line } = sites[siteId];
-    const total = totals.get(siteId) ?? { calls: 0, shown: 0, errors: 0, hasFailed: false };
-    totals.set(siteId, total);
+    if (isBusy) return new HiddenCall();
+    const site = sites[siteId];
+    site.total ??= { calls: 0, shown: 0, errors: 0, hasFailed: false };
+    const { name, file, line, total } = site;
     total.calls++;
     const call = { name, number: total.calls, file, line };
     if (condition && !holds(condition, call, total)) return new HiddenCall();
     total.shown++;
     if (total.shown <= calls) return new Call(call, tools, { siteId, values, readers });
-    if (total.shown === calls + 1) onEvent({ type: "quiet", call, calls });
+    if (total.shown === calls + 1) safely(() => onEvent({ type: "quiet", call, calls }));
     return new QuietCall(call, tools, total);
   };
 

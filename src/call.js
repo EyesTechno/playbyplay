@@ -14,6 +14,7 @@ export class Call {
   ending = "stop";
   error;
   lastSiteId;
+  variables;
   timesOfSites = new Map();
   // The lines without events since the last one with them, if there are any.
   skipped;
@@ -23,8 +24,8 @@ export class Call {
     this.call = call;
     this.tools = tools;
     this.start = now();
-    this.variables = new Variables({ describer, readers, outerNames: sites[siteId].outerNames });
     safely(() => {
+      this.variables = new Variables({ describer, readers, outerNames: sites[siteId].outerNames });
       this.send("call");
       this.sendVariables(siteId, values);
     });
@@ -52,7 +53,9 @@ export class Call {
       this.line(siteId, values);
       return;
     }
-    this.timesOfSites.set(siteId, (this.timesOfSites.get(siteId) ?? 0) + 1);
+    safely(() => {
+      this.timesOfSites.set(siteId, (this.timesOfSites.get(siteId) ?? 0) + 1);
+    });
     this.lastSiteId = siteId;
   }
 
