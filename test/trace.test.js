@@ -465,6 +465,29 @@ jobs[0]('job')`,
             returns 'job2' (time)`,
 );
 
+shows(
+  "shows where a pattern goes on the next time",
+  `const digits = /\\d+/g
+function isNumber(text) {
+  'use trace'
+  return digits.test(text)
+}
+isNumber('123')
+isNumber('45')`,
+  `
+    isNumber #1 app.mjs:2
+            text = '123'
+        4 |   return digits.test(text)
+            digits = /\\d+/g { lastIndex: 3 } (was /\\d+/g)
+            returns true (time)
+
+    isNumber #2 app.mjs:2
+            text = '45'
+        4 |   return digits.test(text)
+            digits = /\\d+/g (was /\\d+/g { lastIndex: 3 })
+            returns false (time)`,
+);
+
 test("says how long a slow line took", (t) => {
   const source = `async function wait() {
   'use trace'
