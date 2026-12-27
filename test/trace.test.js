@@ -382,6 +382,36 @@ count(3)`,
             returns undefined (time)`,
 );
 
+shows(
+  "shows that a function lost its `this`",
+  `const counter = {
+  count: 5,
+  read() {
+    'use trace'
+    return this.count
+  },
+  readStrictly() {
+    'use strict'
+    'use trace'
+    return this.count
+  },
+}
+const { read, readStrictly } = counter
+read()
+try { readStrictly() } catch {}`,
+  `
+    read #1 app.cjs:3
+            this = globalThis
+        5 |     return this.count
+            returns undefined (time)
+
+    readStrictly #1 app.cjs:7
+            this = undefined
+       10 |     return this.count
+            throws TypeError: Cannot read properties of undefined (reading 'count') (time)`,
+  { name: "app.cjs" },
+);
+
 test("says how long a slow line took", (t) => {
   const source = `async function wait() {
   'use trace'

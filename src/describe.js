@@ -81,6 +81,8 @@ export class Describer {
   object(object, parents) {
     if (parents.length > 0) this.hasObjectsInside = true;
     if (this.isProxy(object)) return "[Proxy]";
+    // It has all the global variables. A function that lost its `this` can have it.
+    if (object === globalThis) return "globalThis";
     if (parents.includes(object)) return "[Circular]";
     if (intrinsics.isArray(object)) return this.array(object, parents);
     try {

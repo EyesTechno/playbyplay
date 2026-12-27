@@ -41,8 +41,6 @@ export class Variables {
       // It is not ready yet.
       return;
     }
-    // Without an object, `this` is undefined or has all the global variables.
-    if (variable.name === "this" && (value === undefined || value === globalThis)) return;
     yield* this.change(variable, value);
   }
 
