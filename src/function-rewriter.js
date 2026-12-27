@@ -108,7 +108,8 @@ export class FunctionRewriter {
     if (canCatch) editor.insert(end, this.catchAndLeave(scope));
   }
 
-  // `(a) => a * 2` becomes `(a) => {const $$=...;try{$$.line(1,[a]);$$.r= a * 2;$$.result(2,[a]);return $$.r}catch...}`.
+  // `(a) => a * 2` becomes
+  // `(a) => {const $$=...;try{$$.line(1,[a]);$$.r= a * 2;$$.result(2,[a]);return $$.r}catch...}`.
   shortArrow(enter, scope) {
     const { node, editor, frame } = this;
     const { start, end } = node.body.loc;

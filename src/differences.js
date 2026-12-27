@@ -24,7 +24,8 @@ export function findDifferences(old, node, path) {
   return differences;
 }
 
-const canCompareInside = (old, node) => Boolean(old?.kind) && old.kind === node?.kind && old.className === node.className;
+const canCompareInside = (old, node) =>
+  Boolean(old?.kind) && old.kind === node?.kind && old.className === node.className;
 
 const isSame = (old, node) => !old.kind && !node.kind && old.text === node.text && is(old.value, node.value);
 
