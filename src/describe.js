@@ -231,9 +231,10 @@ export class Describer {
     return this.value(property.value, parents);
   }
 
-  // That a secret is missing helps, and so does `hasPassword = true`. Neither says what it is.
+  // That a secret is missing or empty helps, and so does `hasPassword = true`. None says what it is.
   isHidden(name, value) {
-    const isHarmless = value === undefined || value === null || typeof value === "boolean";
+    const isMissing = value === undefined || value === null || value === "";
+    const isHarmless = isMissing || typeof value === "boolean";
     return !isHarmless && this.isSecret(name);
   }
 
